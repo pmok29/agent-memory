@@ -1,0 +1,3 @@
+extends: configs/main.yaml
+name: ours_no_validator
+ours: {validator: false}

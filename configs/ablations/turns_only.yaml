@@ -1,0 +1,3 @@
+extends: configs/main.yaml
+name: ours_turns_only
+ours: {facts: false}

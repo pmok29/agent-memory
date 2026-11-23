@@ -19,10 +19,23 @@ models:
   thinking: disabled
 
 embedder: BAAI/bge-small-en-v1.5
+store_path: cache/memory.db   # persistent memory; one namespace per question_id
+
+supersede:
+  threshold: 0.8        # cosine similarity for candidate pairs (same entity+attribute is always a candidate)
 
 retrieval:
-  budget_tokens: 3000
-  rag_top_k: 20
+  budget_tokens: 3000   # max tokens of memory context given to the answerer (ours and RAG)
+  k: 30                 # candidates per ranked list before fusion
+  rrf_k: 60
+  neighbors: 1          # +-N turns around each fact's source turn
+  rag_top_k: 30         # RAG baseline: dense top-k turns, then packed into the same budget
+
+ours:                   # ablation switches
+  supersession: true
+  bm25: true
+  facts: true           # false = our retriever over raw turns only
+  validator: true
 
 concurrency: 6
 

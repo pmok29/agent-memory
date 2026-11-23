@@ -7,6 +7,7 @@ import importlib
 import json
 import sys
 from dataclasses import dataclass
+from functools import cached_property
 from pathlib import Path
 
 from memory.data import alias_map, load_config, load_dataset, load_subset, read_jsonl
@@ -14,13 +15,26 @@ from memory.llm import LLM, cost_usd
 
 SYSTEMS = {
     "fc": "baselines.full_context",
+    "rag": "baselines.rag",
+    "ours": "memory.system",
 }
+EXTRA_FIELDS = ("raw_answer", "dropped_claims", "n_raw_claims", "context_tokens", "ingest")
 
 
 @dataclass
 class Ctx:
     cfg: dict
     llm: LLM
+
+    @cached_property
+    def store(self):
+        from memory.store import Store
+        return Store(self.cfg["store_path"])
+
+    @cached_property
+    def embedder(self):
+        from memory.embed import Embedder
+        return Embedder(self.cfg["embedder"])
 
 
 def make_record(item: dict, system: str, out: dict, prices: dict) -> dict:
@@ -42,24 +56,27 @@ def make_record(item: dict, system: str, out: dict, prices: dict) -> dict:
         "latency_s": sum(c.latency_s for c in calls),
         "cost_usd": sum(cost_usd(prices, c.model, c.input_tokens, c.output_tokens) for c in calls),
         "cached": all(c.cached for c in calls),
+        **{k: out[k] for k in EXTRA_FIELDS if k in out},
     }
 
 
 async def run(cfg: dict, system: str, limit: int | None) -> Path:
+    """Output is named after the system, or cfg['name'] for ablation configs."""
     items = load_dataset(cfg, verify=True)
     qids = load_subset(cfg)[:limit]
-    out_path = Path("results/raw") / cfg["run_id"] / f"{system}.jsonl"
+    name = cfg.get("name", system)
+    out_path = Path("results/raw") / cfg["run_id"] / f"{name}.jsonl"
     out_path.parent.mkdir(parents=True, exist_ok=True)
     done = {r["question_id"] for r in read_jsonl(out_path)}
     todo = [q for q in qids if q not in done]
-    print(f"{system}: {len(done)} done, {len(todo)} to run -> {out_path}")
+    print(f"{name}: {len(done)} done, {len(todo)} to run -> {out_path}")
 
     ctx = Ctx(cfg, LLM(concurrency=cfg["concurrency"]))
     fn = importlib.import_module(SYSTEMS[system]).run
 
     async def one(qid: str):
         try:
-            return make_record(items[qid], system, await fn(items[qid], ctx), cfg["prices"])
+            return make_record(items[qid], name, await fn(items[qid], ctx), cfg["prices"])
         except Exception as e:  # keep going; a failed question is retried on the next run
             print(f"  FAILED {qid}: {type(e).__name__}: {e}", file=sys.stderr)
 

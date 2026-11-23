@@ -1,0 +1,87 @@
+"""End-to-end OURS pipeline with a scripted fake LLM and a bag-of-words fake embedder (no network, no model)."""
+import asyncio
+import hashlib
+import json
+from types import SimpleNamespace
+
+import numpy as np
+
+from memory import extract, supersede
+from memory.answer import SYSTEM as ANSWER_SYSTEM
+from memory.data import ABSTAIN_ANSWER, load_config
+from memory.llm import LLM
+from memory.retrieve import rrf
+from memory.store import Store
+from memory.system import run
+from memory.validate import validate
+from tests.test_day1 import ITEM
+
+
+class FakeEmbedder:
+    dim = 64
+
+    async def encode(self, texts):
+        out = np.zeros((len(texts), self.dim), dtype=np.float32)
+        for i, t in enumerate(texts):
+            for w in t.lower().replace(".", "").split():
+                out[i, int(hashlib.md5(w.encode()).hexdigest(), 16) % self.dim] += 1
+        norms = np.linalg.norm(out, axis=1, keepdims=True)
+        return out / np.where(norms == 0, 1, norms)
+
+
+def scripted_client():
+    """Answers by system prompt: extraction, supersession, answering."""
+    def reply(req):
+        system, prompt = req.get("system", ""), req["messages"][0]["content"]
+        if system == extract.SYSTEM:
+            if "Delhi" in prompt:
+                return {"facts": [{"text": "The user lives in Delhi.", "entity": "user", "attribute": "home_city",
+                                   "value": "Delhi", "source_turns": [0, 7]}]}
+            return {"facts": [{"text": "The user moved to Pune.", "entity": "user", "attribute": "home city",
+                               "value": "Pune", "source_turns": [0]}]}
+        if system == supersede.SYSTEM:
+            assert "NEW F1" in prompt and "OLD F0" in prompt
+            return {"updates": [{"new": "F1", "old": ["F0", "F99"]}]}
+        if system == ANSWER_SYSTEM:
+            assert "[F0]" in prompt and "SUPERSEDED" in prompt and "[S1:T0]" in prompt
+            return {"answer": "You live in Pune.", "abstain": False, "claims": [
+                {"text": "The user moved to Pune.", "citations": ["F1"]},
+                {"text": "Unsupported aside.", "citations": ["S7:T7"]}]}
+        raise AssertionError(system[:40])
+
+    async def create(**req):
+        return SimpleNamespace(stop_reason="end_turn", _request_id="r",
+                               content=[SimpleNamespace(type="text", text=json.dumps(reply(req)))],
+                               usage=SimpleNamespace(input_tokens=100, output_tokens=10))
+    return SimpleNamespace(messages=SimpleNamespace(create=create))
+
+
+def test_ours_end_to_end(tmp_path):
+    cfg = load_config("configs/pilot.yaml")
+    ctx = SimpleNamespace(cfg=cfg, llm=LLM(tmp_path / "c.sqlite", client=scripted_client()),
+                          store=Store(tmp_path / "m.db"), embedder=FakeEmbedder())
+    out = asyncio.run(run(ITEM, ctx))
+
+    facts = {f["fact_id"]: f for f in ctx.store.get_facts("q1")}
+    assert facts["F0"]["source_turns"] == ["S0:T0"]  # out-of-range turn index 7 dropped
+    assert facts["F0"]["superseded_by"] == "F1" and facts["F0"]["superseded_at"] == "2023/05/20 (Sat) 10:00"
+    assert facts["F1"]["superseded_by"] is None  # hallucinated F99 ignored
+
+    assert out["answer"] == "The user moved to Pune."  # rebuilt from supported claims only
+    assert [c["text"] for c in out["dropped_claims"]] == ["Unsupported aside."]
+    assert out["cited_turns"] == ["S1:T0"]  # F1 expanded to its source turn
+    assert out["ingest"]["calls"] == 3
+
+    # Persistence: a fresh Store on the same file sees the namespace and does not re-ingest.
+    ctx.store = Store(tmp_path / "m.db")
+    out2 = asyncio.run(run(ITEM, ctx))
+    assert out2["ingest"]["calls"] == 3 and out2["answer"] == out["answer"]
+
+
+def test_validator_abstains_when_nothing_supported():
+    out, dropped = validate({"answer": "x", "abstain": False, "claims": [{"text": "x", "citations": ["F9"]}]}, {"F1"})
+    assert out == {"answer": ABSTAIN_ANSWER, "claims": [], "abstain": True} and len(dropped) == 1
+
+
+def test_rrf_rewards_agreement():
+    assert rrf([["a", "b", "c"], ["b", "a"], ["b"]], k=60)[0] == "b"

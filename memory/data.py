@@ -12,8 +12,18 @@ import yaml
 ABSTAIN_ANSWER = "The information is not mentioned in our past conversations."
 
 
+def _merge(base: dict, over: dict) -> dict:
+    out = dict(base)
+    for k, v in over.items():
+        out[k] = _merge(base[k], v) if isinstance(v, dict) and isinstance(base.get(k), dict) else v
+    return out
+
+
 def load_config(path: str | Path) -> dict:
-    return yaml.safe_load(Path(path).read_text())
+    """Load YAML. A config with `extends: <path>` is deep-merged over that base (used for ablations)."""
+    cfg = yaml.safe_load(Path(path).read_text())
+    base = cfg.pop("extends", None)
+    return _merge(load_config(base), cfg) if base else cfg
 
 
 @lru_cache(maxsize=2)

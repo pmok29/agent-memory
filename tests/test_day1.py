@@ -37,7 +37,7 @@ def test_store_roundtrip_and_persistence(tmp_path):
     turns = s.get_turns("q1")
     assert [t.turn_id for t in turns] == ["S0:T0", "S1:T0", "S1:T1"]
     assert s.session_ids("q1") == {"S0": "early", "S1": "late"}
-    hits = s.db.execute("SELECT turn_id FROM fts_turns WHERE ns='q1' AND fts_turns MATCH 'Pune'").fetchall()
+    hits = s.db.execute("SELECT item_id FROM fts_turns WHERE ns='q1' AND fts_turns MATCH 'Pune'").fetchall()
     assert hits == [("S1:T0",)]
 
 
