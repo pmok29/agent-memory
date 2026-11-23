@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import random
 from dataclasses import dataclass
 from datetime import datetime
 from functools import lru_cache
@@ -33,15 +34,32 @@ def _load_json(path: str) -> list[dict]:
     return json.loads(Path(path).read_text())
 
 
+def trim_haystack(item: dict, max_sessions: int) -> dict:
+    """Keep the gold sessions plus seeded random distractors, up to max_sessions, in original order.
+    Only for local dry runs on small-context models; real runs use the full haystack."""
+    ids = item["haystack_session_ids"]
+    gold = [i for i, sid in enumerate(ids) if sid in set(item["answer_session_ids"])]
+    others = [i for i in range(len(ids)) if i not in set(gold)]
+    rng = random.Random(item["question_id"])
+    keep = set(gold) | set(rng.sample(others, max(0, min(len(others), max_sessions - len(gold)))))
+    pick = lambda xs: [x for i, x in enumerate(xs) if i in keep]
+    return {**item, **{k: pick(item[k]) for k in ("haystack_session_ids", "haystack_dates", "haystack_sessions")}}
+
+
 def load_dataset(cfg: dict, verify: bool = False) -> dict[str, dict]:
-    """Return {question_id: item}. With verify=True, check the file hash pinned in config."""
+    """Return {question_id: item}. With verify=True, check the file hash pinned in config.
+    If cfg sets haystack.max_sessions, every haystack is trimmed (dry runs only)."""
     ds = cfg["dataset"]
     path = ds["local_path"]
     if verify:
         digest = hashlib.sha256(Path(path).read_bytes()).hexdigest()
         if digest != ds["sha256"]:
             raise ValueError(f"{path} sha256 {digest} != pinned {ds['sha256']}")
-    return {q["question_id"]: q for q in _load_json(path)}
+    items = {q["question_id"]: q for q in _load_json(path)}
+    max_sessions = cfg.get("haystack", {}).get("max_sessions")
+    if max_sessions:
+        items = {qid: trim_haystack(q, max_sessions) for qid, q in items.items()}
+    return items
 
 
 def read_jsonl(path: Path) -> list[dict]:

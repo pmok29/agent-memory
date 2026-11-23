@@ -74,7 +74,7 @@ def test_llm_cache_hits_skip_api(tmp_path):
     llm = LLM(tmp_path / "c.sqlite", client=SimpleNamespace(messages=FakeMessages()))
     r1 = asyncio.run(llm.complete("m", "hi", schema={"type": "object"}))
     r2 = asyncio.run(llm.complete("m", "hi", schema={"type": "object"}))
-    assert len(calls) == 1 and not r1.cached and r2.cached and r2.json() == {"ok": True}
+    assert len(calls) == 1 and not r1.cached and r2.cached and r2.latency_s >= 0 and r2.json() == {"ok": True}
     assert calls[0]["output_config"]["format"]["type"] == "json_schema"
 
 

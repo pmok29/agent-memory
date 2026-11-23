@@ -18,6 +18,8 @@ import anthropic
 
 DEFAULT_CACHE = Path("cache/llm_cache.sqlite")
 OK_STOPS = ("end_turn", "stop_sequence")
+OLLAMA_PREFIX = "ollama/"  # e.g. "ollama/qwen3:4b" routes to a local Ollama server
+OLLAMA_NUM_CTX = 12288  # fits a 4B model's KV cache in 8 GB RAM
 
 
 class LLMError(RuntimeError):
@@ -52,7 +54,8 @@ class LLM:
         self.db.execute(
             "CREATE TABLE IF NOT EXISTS llm_cache (key TEXT PRIMARY KEY, request TEXT, response TEXT, usage_json TEXT)"
         )
-        self.client = client or anthropic.AsyncAnthropic(max_retries=8)
+        self._client = client  # Anthropic client, built on first Claude call (local-only runs need no key)
+        self._ollama = None
         self.sem = asyncio.Semaphore(concurrency)
         self.inflight: dict[str, asyncio.Future] = {}
 
@@ -95,18 +98,11 @@ class LLM:
         return LLMResult(text, model, usage["input_tokens"], usage["output_tokens"], usage["latency_s"], cached)
 
     async def _call(self, key: str, req: dict, expect_json: bool) -> tuple[str, dict]:
+        backend = self._call_ollama if req["model"].startswith(OLLAMA_PREFIX) else self._call_anthropic
         async with self.sem:
             t0 = time.perf_counter()
-            resp = await self.client.messages.create(**req)
-            latency = time.perf_counter() - t0
-        text = next((b.text for b in resp.content if b.type == "text"), "")
-        usage = {
-            "input_tokens": resp.usage.input_tokens,
-            "output_tokens": resp.usage.output_tokens,
-            "latency_s": latency,
-            "stop_reason": resp.stop_reason,
-            "request_id": resp._request_id,
-        }
+            text, usage = await backend(req)
+            usage["latency_s"] = time.perf_counter() - t0
         if usage["stop_reason"] in OK_STOPS and expect_json:
             json.loads(text)  # malformed JSON raises here and is not cached, so a rerun retries it
         with self.db:
@@ -114,9 +110,37 @@ class LLM:
                             (key, json.dumps(req), text, json.dumps(usage)))
         return text, usage
 
+    async def _call_anthropic(self, req: dict) -> tuple[str, dict]:
+        if self._client is None:
+            self._client = anthropic.AsyncAnthropic(max_retries=8)
+        resp = await self._client.messages.create(**req)
+        text = next((b.text for b in resp.content if b.type == "text"), "")
+        return text, {"input_tokens": resp.usage.input_tokens, "output_tokens": resp.usage.output_tokens,
+                      "stop_reason": resp.stop_reason, "request_id": resp._request_id}
+
+    async def _call_ollama(self, req: dict) -> tuple[str, dict]:
+        """Local open-source model via Ollama, for cheap dry runs. Same request shape, mapped to Ollama's API."""
+        if self._ollama is None:
+            import ollama
+            self._ollama = ollama.AsyncClient()
+        messages = ([{"role": "system", "content": req["system"]}] if "system" in req else []) + req["messages"]
+        fmt = req.get("output_config", {}).get("format", {}).get("schema")
+        resp = await self._ollama.chat(
+            model=req["model"][len(OLLAMA_PREFIX):], messages=messages, format=fmt,
+            think=req["thinking"]["type"] != "disabled",
+            options={"temperature": 0, "num_ctx": OLLAMA_NUM_CTX, "num_predict": req["max_tokens"]},
+        )
+        stop = {"stop": "end_turn", "length": "max_tokens"}.get(resp.done_reason, resp.done_reason)
+        if resp.prompt_eval_count >= OLLAMA_NUM_CTX - 16:  # Ollama silently drops the start of over-long prompts
+            stop = "context_overflow"
+        return resp.message.content, {"input_tokens": resp.prompt_eval_count, "output_tokens": resp.eval_count,
+                                      "stop_reason": stop, "request_id": None}
+
 
 def cost_usd(prices: dict, model: str, input_tokens: int, output_tokens: int) -> float:
-    """Price a call using the first tier whose max_input covers the prompt size."""
+    """Price a call using the first tier whose max_input covers the prompt size. Local models are free."""
+    if model.startswith(OLLAMA_PREFIX):
+        return 0.0
     for tier in prices[model]:
         if tier["max_input"] is None or input_tokens <= tier["max_input"]:
             return (input_tokens * tier["input"] + output_tokens * tier["output"]) / 1e6
