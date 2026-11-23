@@ -54,16 +54,23 @@ def build_prompt(question: str, question_date: str, context: str) -> str:
     return f"<memory>\n{context}\n</memory>\n\nQuestion date: {question_date}\nQuestion: {question}"
 
 
-async def answer(llm: LLM, model: str, question: str, question_date: str, context: str) -> tuple[dict, LLMResult]:
-    res = await llm.complete(model, build_prompt(question, question_date, context), system=SYSTEM, schema=SCHEMA)
+async def answer(llm: LLM, models: dict, question: str, question_date: str, context: str) -> tuple[dict, LLMResult]:
+    prompt = build_prompt(question, question_date, context)
+    res = await llm.complete(models["answer"], prompt, system=SYSTEM, schema=SCHEMA, thinking=models["thinking"])
     return res.json(), res
 
 
-def cited_turn_ids(claims: list[dict], fact_sources: dict[str, list[str]] | None = None) -> list[str]:
-    """Flatten claim citations to turn ids, expanding fact ids through fact_sources. Unknown ids are kept as-is."""
-    out: list[str] = []
-    for c in claims:
-        for cid in c["citations"]:
-            cid = cid.strip("[] ")
-            out.extend((fact_sources or {}).get(cid, [cid]))
-    return list(dict.fromkeys(out))
+def split_ids(citations: list[str]) -> list[str]:
+    """Normalise citation strings: '[S1:T0], S1:T2' -> ['S1:T0', 'S1:T2']."""
+    return [p.strip("[] ") for c in citations for p in c.split(",") if p.strip("[] ")]
+
+
+def cited_turn_ids(claims: list[dict], valid_turns: set[str], fact_sources: dict[str, list[str]] | None = None) -> tuple[list[str], list[str]]:
+    """Flatten claim citations to turn ids (fact ids expand through fact_sources).
+    Returns (valid turn ids, invalid ids) so made-up citations are counted, never credited."""
+    fact_sources = fact_sources or {}
+    valid, invalid = [], []
+    for cid in split_ids([c for claim in claims for c in claim["citations"]]):
+        for tid in fact_sources.get(cid, [cid]):
+            (valid if tid in valid_turns else invalid).append(tid)
+    return list(dict.fromkeys(valid)), list(dict.fromkeys(invalid))

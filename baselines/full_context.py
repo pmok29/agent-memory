@@ -6,6 +6,7 @@ from memory.data import iter_turns
 
 
 async def run(item: dict, ctx) -> dict:
-    context = format_turns(list(iter_turns(item)))
-    out, res = await answer(ctx.llm, ctx.cfg["models"]["answer"], item["question"], item["question_date"], context)
-    return {**out, "cited_turns": cited_turn_ids(out["claims"]), "llm": [res]}
+    turns = list(iter_turns(item))
+    out, res = await answer(ctx.llm, ctx.cfg["models"], item["question"], item["question_date"], format_turns(turns))
+    valid, invalid = cited_turn_ids(out["claims"], {t.turn_id for t in turns})
+    return {**out, "cited_turns": valid, "invalid_citations": invalid, "llm": [res]}

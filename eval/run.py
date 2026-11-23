@@ -9,7 +9,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from memory.data import alias_map, load_config, load_dataset, load_subset
+from memory.data import alias_map, load_config, load_dataset, load_subset, read_jsonl
 from memory.llm import LLM, cost_usd
 
 SYSTEMS = {
@@ -35,6 +35,7 @@ def make_record(item: dict, system: str, out: dict, prices: dict) -> dict:
         "abstain": out["abstain"],
         "claims": out["claims"],
         "cited_turns": out["cited_turns"],
+        "invalid_citations": out["invalid_citations"],
         "cited_sessions": sorted(s for s in cited_sessions if s),
         "input_tokens": sum(c.input_tokens for c in calls),
         "output_tokens": sum(c.output_tokens for c in calls),
@@ -45,15 +46,15 @@ def make_record(item: dict, system: str, out: dict, prices: dict) -> dict:
 
 
 async def run(cfg: dict, system: str, limit: int | None) -> Path:
-    items = load_dataset(cfg)
+    items = load_dataset(cfg, verify=True)
     qids = load_subset(cfg)[:limit]
     out_path = Path("results/raw") / cfg["run_id"] / f"{system}.jsonl"
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    done = {json.loads(line)["question_id"] for line in out_path.open()} if out_path.exists() else set()
+    done = {r["question_id"] for r in read_jsonl(out_path)}
     todo = [q for q in qids if q not in done]
     print(f"{system}: {len(done)} done, {len(todo)} to run -> {out_path}")
 
-    ctx = Ctx(cfg, LLM(concurrency=cfg["concurrency"], thinking=cfg["models"]["thinking"]))
+    ctx = Ctx(cfg, LLM(concurrency=cfg["concurrency"]))
     fn = importlib.import_module(SYSTEMS[system]).run
 
     async def one(qid: str):
@@ -64,6 +65,8 @@ async def run(cfg: dict, system: str, limit: int | None) -> Path:
 
     failed = 0
     with out_path.open("a") as f:
+        if out_path.stat().st_size and not out_path.read_bytes().endswith(b"\n"):
+            f.write("\n")  # a killed run may have left a partial last line
         for coro in asyncio.as_completed([one(q) for q in todo]):
             rec = await coro
             if rec is None:

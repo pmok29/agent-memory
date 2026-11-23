@@ -2,6 +2,7 @@ PY := .venv/bin/python
 CONFIG ?= configs/pilot.yaml
 SYSTEM ?= fc
 REV := 98d7416c24c778c2fee6e6f3006e7a073259d48f
+SHA256 := d6f21ea9d60a0d56f34a05b609c79c88a451d2ae03597821ea3d5a9678c3a442
 DATA := data/raw/longmemeval_s_cleaned.json
 
 .PHONY: setup data subset test run
@@ -13,7 +14,9 @@ setup:
 data: $(DATA)
 $(DATA):
 	mkdir -p data/raw
-	curl -L -o $@ https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned/resolve/$(REV)/longmemeval_s_cleaned.json
+	curl -fL -o $@.tmp https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned/resolve/$(REV)/longmemeval_s_cleaned.json
+	echo "$(SHA256)  $@.tmp" | shasum -a 256 -c -
+	mv $@.tmp $@
 
 subset: $(DATA)
 	$(PY) -m eval.select_subset --config configs/main.yaml --per-type 25 --pilot-per-type 5 --seed 42

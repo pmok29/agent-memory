@@ -64,7 +64,7 @@ class Store:
         rows = self.db.execute(
             """SELECT t.turn_id, t.session_alias, s.session_id, s.session_date, t.idx, t.role, t.content
                FROM turns t JOIN sessions s USING (ns, session_alias) WHERE t.ns = ?
-               ORDER BY s.session_date, t.session_alias, t.idx""",
+               ORDER BY CAST(substr(t.session_alias, 2) AS INTEGER), t.idx""",
             (ns,),
         ).fetchall()
         turns = [Turn(*r, has_answer=False) for r in rows]

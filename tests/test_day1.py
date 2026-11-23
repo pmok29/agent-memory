@@ -44,8 +44,9 @@ def test_store_roundtrip_and_persistence(tmp_path):
 def test_format_and_citations():
     text = format_turns(list(iter_turns(ITEM)))
     assert "### Session S0 (2023/05/01 (Mon) 09:00)\n[S0:T0] user: I live in Delhi." in text
-    claims = [{"text": "a", "citations": ["[S1:T0]", "F3"]}, {"text": "b", "citations": ["S1:T0"]}]
-    assert cited_turn_ids(claims, {"F3": ["S0:T0"]}) == ["S1:T0", "S0:T0"]
+    claims = [{"text": "a", "citations": ["[S1:T0], S9:T9", "F3"]}, {"text": "b", "citations": ["S1:T0"]}]
+    valid = {"S0:T0", "S1:T0", "S1:T1"}
+    assert cited_turn_ids(claims, valid, {"F3": ["S0:T0"]}) == (["S1:T0", "S0:T0"], ["S9:T9"])
 
 
 def test_cost_tiers():
@@ -71,6 +72,32 @@ def test_llm_cache_hits_skip_api(tmp_path):
     r2 = asyncio.run(llm.complete("m", "hi", schema={"type": "object"}))
     assert len(calls) == 1 and not r1.cached and r2.cached and r2.json() == {"ok": True}
     assert calls[0]["output_config"]["format"]["type"] == "json_schema"
+
+
+def test_llm_truncation_cached_and_raises(tmp_path):
+    import pytest
+    from memory.llm import LLMError
+    calls = []
+
+    class FakeMessages:
+        async def create(self, **req):
+            calls.append(req)
+            return SimpleNamespace(stop_reason="max_tokens", _request_id="r",
+                                   content=[SimpleNamespace(type="text", text='{"a":')],
+                                   usage=SimpleNamespace(input_tokens=10, output_tokens=2))
+
+    llm = LLM(tmp_path / "c.sqlite", client=SimpleNamespace(messages=FakeMessages()))
+    for _ in range(2):
+        with pytest.raises(LLMError):
+            asyncio.run(llm.complete("m", "hi", schema={"type": "object"}))
+    assert len(calls) == 1  # the paid failure is not re-sent
+
+
+def test_read_jsonl_skips_partial_line(tmp_path):
+    from memory.data import read_jsonl
+    p = tmp_path / "x.jsonl"
+    p.write_text('{"question_id": "a"}\n{"question_id": "b", "qu')
+    assert read_jsonl(p) == [{"question_id": "a"}]
 
 
 def test_subset_disjoint_and_stratified():

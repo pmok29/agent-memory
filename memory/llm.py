@@ -17,6 +17,11 @@ from pathlib import Path
 import anthropic
 
 DEFAULT_CACHE = Path("cache/llm_cache.sqlite")
+OK_STOPS = ("end_turn", "stop_sequence")
+
+
+class LLMError(RuntimeError):
+    pass
 
 
 @dataclass
@@ -33,7 +38,7 @@ class LLMResult:
 
 
 class LLM:
-    def __init__(self, cache_path: Path = DEFAULT_CACHE, concurrency: int = 6, client=None, thinking: str = "disabled"):
+    def __init__(self, cache_path: Path = DEFAULT_CACHE, concurrency: int = 6, client=None):
         cache_path.parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(cache_path, check_same_thread=False)
         self.db.execute(
@@ -41,7 +46,6 @@ class LLM:
         )
         self.client = client or anthropic.AsyncAnthropic(max_retries=8)
         self.sem = asyncio.Semaphore(concurrency)
-        self.thinking = thinking
 
     async def complete(
         self,
@@ -49,13 +53,16 @@ class LLM:
         prompt: str,
         system: str | None = None,
         schema: dict | None = None,
-        max_tokens: int = 4096,
+        max_tokens: int = 16000,
+        thinking: str = "disabled",
     ) -> LLMResult:
+        """One cached call. Truncated or refused responses are cached too (so they are never paid for twice)
+        and raise LLMError on every attempt; change the request (e.g. max_tokens) to retry."""
         req: dict = {
             "model": model,
             "max_tokens": max_tokens,
             "messages": [{"role": "user", "content": prompt}],
-            "thinking": {"type": self.thinking},
+            "thinking": {"type": thinking},
         }
         if system:
             req["system"] = system
@@ -65,27 +72,31 @@ class LLM:
 
         row = self.db.execute("SELECT response, usage_json FROM llm_cache WHERE key = ?", (key,)).fetchone()
         if row:
-            u = json.loads(row[1])
-            return LLMResult(row[0], model, u["input_tokens"], u["output_tokens"], u["latency_s"], cached=True)
-
-        async with self.sem:
-            t0 = time.perf_counter()
-            resp = await self.client.messages.create(**req)
-            latency = time.perf_counter() - t0
-        if resp.stop_reason not in ("end_turn", "stop_sequence"):
-            raise RuntimeError(f"{model} stopped with {resp.stop_reason} (request {resp._request_id})")
-        text = next(b.text for b in resp.content if b.type == "text")
-        usage = {
-            "input_tokens": resp.usage.input_tokens,
-            "output_tokens": resp.usage.output_tokens,
-            "latency_s": latency,
-        }
-        self.db.execute(
-            "INSERT OR REPLACE INTO llm_cache VALUES (?, ?, ?, ?)",
-            (key, json.dumps(req), text, json.dumps(usage)),
-        )
-        self.db.commit()
-        return LLMResult(text, model, usage["input_tokens"], usage["output_tokens"], latency, cached=False)
+            text, usage = row[0], json.loads(row[1])
+            cached = True
+        else:
+            async with self.sem:
+                t0 = time.perf_counter()
+                resp = await self.client.messages.create(**req)
+                latency = time.perf_counter() - t0
+            text = next((b.text for b in resp.content if b.type == "text"), "")
+            usage = {
+                "input_tokens": resp.usage.input_tokens,
+                "output_tokens": resp.usage.output_tokens,
+                "latency_s": latency,
+                "stop_reason": resp.stop_reason,
+                "request_id": resp._request_id,
+            }
+            if usage["stop_reason"] in OK_STOPS and schema:
+                json.loads(text)  # malformed JSON raises here and is not cached, so a rerun retries it
+            self.db.execute(
+                "INSERT OR REPLACE INTO llm_cache VALUES (?, ?, ?, ?)", (key, json.dumps(req), text, json.dumps(usage))
+            )
+            self.db.commit()
+            cached = False
+        if usage.get("stop_reason", "end_turn") not in OK_STOPS:
+            raise LLMError(f"{model} stopped with {usage['stop_reason']} (request {usage.get('request_id')})")
+        return LLMResult(text, model, usage["input_tokens"], usage["output_tokens"], usage["latency_s"], cached)
 
 
 def cost_usd(prices: dict, model: str, input_tokens: int, output_tokens: int) -> float:

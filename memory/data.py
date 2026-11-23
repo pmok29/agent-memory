@@ -32,6 +32,19 @@ def load_dataset(cfg: dict, verify: bool = False) -> dict[str, dict]:
     return {q["question_id"]: q for q in _load_json(path)}
 
 
+def read_jsonl(path: Path) -> list[dict]:
+    """Parse a jsonl file, skipping a partial line left by an interrupted write."""
+    if not Path(path).exists():
+        return []
+    rows = []
+    for line in Path(path).read_text().splitlines():
+        try:
+            rows.append(json.loads(line))
+        except json.JSONDecodeError:
+            continue
+    return rows
+
+
 def load_subset(cfg: dict) -> list[str]:
     return json.loads(Path(cfg["subset"]).read_text())
 
