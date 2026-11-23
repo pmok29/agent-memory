@@ -9,6 +9,7 @@ dependencies = [
     "numpy>=1.26",
     "sentence-transformers>=6.3",
     "ollama>=0.6",
+    "openai>=3.5",
 ]
 
 [project.optional-dependencies]

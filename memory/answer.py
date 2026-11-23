@@ -3,25 +3,33 @@ from __future__ import annotations
 
 from itertools import groupby
 
-from memory.data import ABSTAIN_ANSWER, Turn
+from memory.data import Turn
 from memory.llm import LLM, LLMResult
 
-SYSTEM = f"""You are a personal assistant with memory of your past conversations with the user.
+SYSTEM = """You are a personal assistant with memory of your past conversations with the user.
 Answer the user's question using ONLY the memory provided. Each memory item has an id in square brackets,
 like [S3:T4] (session 3, turn 4) or [F12] (an extracted fact).
 
+Fill the JSON fields in order:
+1. reasoning: brief notes. Which memory ids are relevant, what they say, and how they answer the question
+   (do any date arithmetic or counting here). Keep it short.
+2. claims: the answer split into atomic claims, each citing the id(s) of the memory items that support it.
+3. answer: the final answer to the user's question, consistent with the claims.
+4. abstain: true only if the memory does not contain the answer.
+
 Rules:
-- Split your answer into atomic claims. Every claim must cite the id(s) of the memory items that support it.
 - Cite only ids that appear in the memory. Never invent ids.
 - Use the dates shown to reason about time. "Today" is the question date.
 - If several memories disagree, prefer the most recent one unless the question asks about the past.
-- If the memory does not contain the answer, set "abstain" to true, give no claims, and answer exactly:
-  "{ABSTAIN_ANSWER}\""""
+- If the memory does not contain the answer, set abstain to true, give no claims, and say that the information
+  was not mentioned (you may say what related information was mentioned)."""
 
+# Field order matters under constrained decoding: the model writes reasoning and evidence before committing to an
+# answer. With "answer" first, a small model copied the abstention phrase without reading the memory.
 SCHEMA = {
     "type": "object",
     "properties": {
-        "answer": {"type": "string"},
+        "reasoning": {"type": "string"},
         "claims": {
             "type": "array",
             "items": {
@@ -34,9 +42,10 @@ SCHEMA = {
                 "additionalProperties": False,
             },
         },
+        "answer": {"type": "string"},
         "abstain": {"type": "boolean"},
     },
-    "required": ["answer", "claims", "abstain"],
+    "required": ["reasoning", "claims", "answer", "abstain"],
     "additionalProperties": False,
 }
 

@@ -1,6 +1,6 @@
 # Local dry run on an open-source model via Ollama: finds pipeline bugs for free before paying for Claude.
 # Haystacks are trimmed (gold sessions + seeded distractors) to fit a small model's context window.
-# Numbers from this config are NOT results.
+# Numbers from this config are NOT results. Needs ~5 GB free RAM: on an 8 GB laptop prefer smoke_openrouter.yaml.
 extends: main.yaml
 run_id: smoke-local
 subset: data/subset_pilot.json

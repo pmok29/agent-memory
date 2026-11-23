@@ -18,6 +18,7 @@ import anthropic
 
 DEFAULT_CACHE = Path("cache/llm_cache.sqlite")
 OK_STOPS = ("end_turn", "stop_sequence")
+OPENROUTER_PREFIX = "openrouter/"  # e.g. "openrouter/qwen/qwen3-30b-a3b-instruct-2507" (hosted open models)
 OLLAMA_PREFIX = "ollama/"  # e.g. "ollama/qwen3:4b" routes to a local Ollama server
 OLLAMA_NUM_CTX = 12288  # fits a 4B model's KV cache in 8 GB RAM
 
@@ -56,6 +57,7 @@ class LLM:
         )
         self._client = client  # Anthropic client, built on first Claude call (local-only runs need no key)
         self._ollama = None
+        self._openrouter = None
         self.sem = asyncio.Semaphore(concurrency)
         self.inflight: dict[str, asyncio.Future] = {}
 
@@ -98,7 +100,9 @@ class LLM:
         return LLMResult(text, model, usage["input_tokens"], usage["output_tokens"], usage["latency_s"], cached)
 
     async def _call(self, key: str, req: dict, expect_json: bool) -> tuple[str, dict]:
-        backend = self._call_ollama if req["model"].startswith(OLLAMA_PREFIX) else self._call_anthropic
+        model = req["model"]
+        backend = (self._call_ollama if model.startswith(OLLAMA_PREFIX)
+                   else self._call_openrouter if model.startswith(OPENROUTER_PREFIX) else self._call_anthropic)
         async with self.sem:
             t0 = time.perf_counter()
             text, usage = await backend(req)
@@ -117,6 +121,31 @@ class LLM:
         text = next((b.text for b in resp.content if b.type == "text"), "")
         return text, {"input_tokens": resp.usage.input_tokens, "output_tokens": resp.usage.output_tokens,
                       "stop_reason": resp.stop_reason, "request_id": resp._request_id}
+
+    async def _call_openrouter(self, req: dict) -> tuple[str, dict]:
+        """Hosted open-weight model via OpenRouter's OpenAI-compatible API. Needs OPENROUTER_API_KEY."""
+        if self._openrouter is None:
+            import os
+            import openai
+            self._openrouter = openai.AsyncOpenAI(base_url="https://openrouter.ai/api/v1",
+                                                  api_key=os.environ["OPENROUTER_API_KEY"], max_retries=8)
+        messages = ([{"role": "system", "content": req["system"]}] if "system" in req else []) + req["messages"]
+        kwargs: dict = {}
+        schema = req.get("output_config", {}).get("format", {}).get("schema")
+        if schema:
+            kwargs["response_format"] = {"type": "json_schema",
+                                         "json_schema": {"name": "output", "strict": True, "schema": schema}}
+        resp = await self._openrouter.chat.completions.create(
+            model=req["model"][len(OPENROUTER_PREFIX):], messages=messages, max_tokens=req["max_tokens"],
+            temperature=0, **kwargs,
+            # Only route to hosts that honour the schema; never let a host silently ignore it.
+            extra_body={"provider": {"require_parameters": True}},
+        )
+        choice = resp.choices[0]
+        stop = {"stop": "end_turn", "length": "max_tokens"}.get(choice.finish_reason, choice.finish_reason)
+        return choice.message.content or "", {"input_tokens": resp.usage.prompt_tokens,
+                                              "output_tokens": resp.usage.completion_tokens,
+                                              "stop_reason": stop, "request_id": resp.id}
 
     async def _call_ollama(self, req: dict) -> tuple[str, dict]:
         """Local open-source model via Ollama, for cheap dry runs. Same request shape, mapped to Ollama's API."""

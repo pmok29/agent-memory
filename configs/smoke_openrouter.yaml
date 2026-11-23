@@ -1,0 +1,13 @@
+# Dry run on a hosted open-weight model via OpenRouter (needs OPENROUTER_API_KEY). Full haystacks, real pipeline,
+# cheap model: finds bugs before paying for Claude. Numbers from this config are NOT results.
+extends: main.yaml
+run_id: smoke-openrouter
+subset: data/subset_pilot.json
+models:
+  answer: openrouter/qwen/qwen3-30b-a3b-instruct-2507
+  extract: openrouter/qwen/qwen3-30b-a3b-instruct-2507
+  judge: openrouter/qwen/qwen3-30b-a3b-instruct-2507
+concurrency: 4
+prices:  # USD per 1M tokens, OpenRouter listing on 2026-11-23
+  openrouter/qwen/qwen3-30b-a3b-instruct-2507:
+    - {max_input: null, input: 0.10, output: 0.30}
