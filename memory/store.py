@@ -1,6 +1,7 @@
 """SQLite-backed persistent memory. One file holds every namespace (ns = question_id or user name)."""
 from __future__ import annotations
 
+import json
 import re
 import sqlite3
 from pathlib import Path
@@ -34,6 +35,9 @@ CREATE TABLE IF NOT EXISTS embeddings (
 CREATE TABLE IF NOT EXISTS ingest_log (
     ns TEXT, n_sessions INTEGER, n_facts INTEGER, n_calls INTEGER,
     input_tokens INTEGER, output_tokens INTEGER, cost_usd REAL
+);
+CREATE TABLE IF NOT EXISTS answers (
+    answer_id TEXT PRIMARY KEY, ns TEXT, question TEXT, output_json TEXT
 );
 CREATE VIRTUAL TABLE IF NOT EXISTS fts_turns USING fts5(ns UNINDEXED, item_id UNINDEXED, text);
 CREATE VIRTUAL TABLE IF NOT EXISTS fts_facts USING fts5(ns UNINDEXED, item_id UNINDEXED, text);
@@ -157,6 +161,19 @@ class Store:
         rows = self.db.execute(
             f"SELECT item_id FROM {table} WHERE {table} MATCH ? AND ns = ? ORDER BY bm25({table}) LIMIT ?", (q, ns, k))
         return [r[0] for r in rows]
+
+    # ---- answers (for `mem inspect`) ----------------------------------------------------------------------
+
+    def save_answer(self, answer_id: str, ns: str, question: str, out: dict) -> None:
+        keep = {k: out[k] for k in ("answer", "claims", "abstain", "dropped_claims")}
+        with self.db:
+            self.db.execute("INSERT INTO answers VALUES (?, ?, ?, ?)", (answer_id, ns, question, json.dumps(keep)))
+
+    def get_answer(self, answer_id: str) -> tuple[str, str, dict]:
+        row = self.db.execute("SELECT ns, question, output_json FROM answers WHERE answer_id = ?", (answer_id,)).fetchone()
+        if row is None:
+            raise SystemExit(f"no answer with id {answer_id}")
+        return row[0], row[1], json.loads(row[2])
 
     # ---- ingestion accounting -----------------------------------------------------------------------------
 

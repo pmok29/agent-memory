@@ -85,3 +85,36 @@ def test_validator_abstains_when_nothing_supported():
 
 def test_rrf_rewards_agreement():
     assert rrf([["a", "b", "c"], ["b", "a"], ["b"]], k=60)[0] == "b"
+
+
+def test_cli_flow_persists_across_processes(tmp_path, monkeypatch, capsys):
+    """ingest -> (new process) ask -> inspect, using the real CLI functions with fakes injected."""
+    import cli
+    from eval.run import Ctx
+
+    client = scripted_client()
+    def fake_ctx(args):
+        cfg = load_config(args.config) | {"store_path": args.db}
+        ctx = Ctx(cfg, LLM(tmp_path / "c.sqlite", client=client))
+        ctx.__dict__["embedder"] = FakeEmbedder()  # pre-fill the cached_property
+        return ctx
+    monkeypatch.setattr(cli, "ctx_for", fake_ctx)
+    db = str(tmp_path / "m.db")
+    sessions = [{"session_id": sid, "date": d, "turns": s} for sid, d, s in
+                zip(ITEM["haystack_session_ids"], ITEM["haystack_dates"], ITEM["haystack_sessions"])]
+    (tmp_path / "s.json").write_text(json.dumps(sessions))
+
+    def main(*argv):
+        monkeypatch.setattr("sys.argv", ["mem", "--db", db, "--config", "configs/pilot.yaml", *argv])
+        cli.main()
+
+    main("ingest", "--ns", "demo", "--file", str(tmp_path / "s.json"))
+    main("ask", "--ns", "demo", "Where do I live?", "--date", "2023/06/01 (Thu) 10:00")
+    answer_id = capsys.readouterr().out.split("answer id: ")[1].split()[0]
+    main("inspect", answer_id)
+    shown = capsys.readouterr().out
+    assert "[F1] fact (2023/05/20 (Sat) 10:00): The user moved to Pune." in shown
+    assert "session late (2023/05/20 (Sat) 10:00) user: I moved to Pune." in shown
+    assert "DROPPED (no valid citation): Unsupported aside." in shown
+    main("facts", "--ns", "demo", "--all")
+    assert "[superseded 2023/05/20 (Sat) 10:00 by F1]" in capsys.readouterr().out
