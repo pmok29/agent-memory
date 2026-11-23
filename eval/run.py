@@ -6,57 +6,37 @@ import asyncio
 import importlib
 import json
 import sys
-from dataclasses import dataclass
-from functools import cached_property
 from pathlib import Path
 
-from memory.data import alias_map, load_config, load_dataset, load_subset, read_jsonl
-from memory.llm import LLM, cost_usd
+from memory.data import alias_map, load_config, load_dataset, load_subset, read_jsonl, session_of
+from memory.llm import usage
+from memory.system import Ctx
 
 SYSTEMS = {
     "fc": "baselines.full_context",
     "rag": "baselines.rag",
     "ours": "memory.system",
 }
-EXTRA_FIELDS = ("raw_answer", "dropped_claims", "n_raw_claims", "context_tokens", "ingest")
-
-
-@dataclass
-class Ctx:
-    cfg: dict
-    llm: LLM
-
-    @cached_property
-    def store(self):
-        from memory.store import Store
-        return Store(self.cfg["store_path"])
-
-    @cached_property
-    def embedder(self):
-        from memory.embed import Embedder
-        return Embedder(self.cfg["embedder"])
 
 
 def make_record(item: dict, system: str, out: dict, prices: dict) -> dict:
+    """Common fields plus everything else the system returned (answer, claims, diagnostics...)."""
+    out = dict(out)
+    calls = out.pop("llm")
     aliases = alias_map(item)
-    calls = out["llm"]
-    cited_sessions = {aliases.get(t.split(":")[0]) for t in out["cited_turns"]}
+    cited_sessions = {aliases.get(session_of(t)) for t in out["cited_turns"]}
+    u = usage(calls, prices)
     return {
         "question_id": item["question_id"],
         "question_type": item["question_type"],
         "system": system,
-        "answer": out["answer"],
-        "abstain": out["abstain"],
-        "claims": out["claims"],
-        "cited_turns": out["cited_turns"],
-        "invalid_citations": out["invalid_citations"],
+        **out,
         "cited_sessions": sorted(s for s in cited_sessions if s),
-        "input_tokens": sum(c.input_tokens for c in calls),
-        "output_tokens": sum(c.output_tokens for c in calls),
-        "latency_s": sum(c.latency_s for c in calls),
-        "cost_usd": sum(cost_usd(prices, c.model, c.input_tokens, c.output_tokens) for c in calls),
+        "input_tokens": u["input_tokens"],
+        "output_tokens": u["output_tokens"],
+        "latency_s": u["latency_s"],
+        "cost_usd": u["cost_usd"],
         "cached": all(c.cached for c in calls),
-        **{k: out[k] for k in EXTRA_FIELDS if k in out},
     }
 
 
@@ -71,14 +51,16 @@ async def run(cfg: dict, system: str, limit: int | None) -> Path:
     todo = [q for q in qids if q not in done]
     print(f"{name}: {len(done)} done, {len(todo)} to run -> {out_path}")
 
-    ctx = Ctx(cfg, LLM(concurrency=cfg["concurrency"]))
+    ctx = Ctx(cfg)
     fn = importlib.import_module(SYSTEMS[system]).run
+    questions = asyncio.Semaphore(2 * cfg["concurrency"])  # bound in-flight questions so records flush steadily
 
     async def one(qid: str):
-        try:
-            return make_record(items[qid], name, await fn(items[qid], ctx), cfg["prices"])
-        except Exception as e:  # keep going; a failed question is retried on the next run
-            print(f"  FAILED {qid}: {type(e).__name__}: {e}", file=sys.stderr)
+        async with questions:
+            try:
+                return make_record(items[qid], name, await fn(items[qid], ctx), cfg["prices"])
+            except Exception as e:  # keep going; a failed question is retried on the next run
+                print(f"  FAILED {qid}: {type(e).__name__}: {e}", file=sys.stderr)
 
     failed = 0
     with out_path.open("a") as f:

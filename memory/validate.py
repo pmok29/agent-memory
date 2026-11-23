@@ -8,16 +8,16 @@ from memory.data import ABSTAIN_ANSWER
 def validate(out: dict, allowed: set[str]) -> tuple[dict, list[dict]]:
     """Return (validated output, dropped claims).
 
-    Invalid citations are removed from each claim; claims left with none are dropped. If any claim was dropped,
-    the answer is rebuilt from the supported claims, so everything shown is cited. If none remain, abstain.
+    Invalid citations are removed from each claim and claims left with none are dropped. The model's answer text
+    is kept; if it was not abstaining and no supported claim remains, the answer becomes the abstention answer.
     """
     kept, dropped = [], []
     for c in out["claims"]:
         cites = [i for i in split_ids(c["citations"]) if i in allowed]
-        (kept if cites else dropped).append({**c, "citations": cites} if cites else c)
-    if out["abstain"]:  # keep the model's own abstention wording (it may say what *was* mentioned)
-        return {**out, "claims": kept}, dropped
-    if not kept:
+        if cites:
+            kept.append({**c, "citations": cites})
+        else:
+            dropped.append(c)
+    if not kept and not out["abstain"]:
         return {"answer": ABSTAIN_ANSWER, "claims": [], "abstain": True}, dropped
-    answer = out["answer"] if not dropped else " ".join(c["text"] for c in kept)
-    return {"answer": answer, "claims": kept, "abstain": False}, dropped
+    return {**out, "claims": kept}, dropped

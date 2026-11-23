@@ -10,12 +10,14 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import hashlib
 import json
 import uuid
-from datetime import datetime
 from pathlib import Path
 
-from memory.data import Turn, load_config
+from memory.answer import format_fact
+from memory.data import load_config, make_turns, now_date
+from memory.store import Store
 
 
 def parse_session_text(text: str) -> list[dict]:
@@ -29,21 +31,21 @@ def parse_session_text(text: str) -> list[dict]:
     return turns
 
 
-def to_turns(store, ns: str, sessions: list[dict]) -> list[Turn]:
-    start = store.session_count(ns)
-    out = []
-    for i, s in enumerate(sorted(sessions, key=lambda s: s["date"])):
-        alias = f"S{start + i}"
-        for j, t in enumerate(s["turns"]):
-            out.append(Turn(f"{alias}:T{j}", alias, s.get("session_id", alias), s["date"], j, t["role"], t["content"], False))
-    return out
+def session_rows(sessions: list[dict], known: set[str]) -> list[tuple[str, str, list[dict]]]:
+    """(session_id, date, turns) for sessions not stored yet, chronological. Sessions without an id get a
+    content hash, so ingesting the same file twice is a no-op."""
+    rows = []
+    for s in sessions:
+        sid = s.get("session_id") or hashlib.sha256(json.dumps([s["date"], s["turns"]]).encode()).hexdigest()[:12]
+        if sid not in known:
+            rows.append((sid, s["date"], s["turns"]))
+            known.add(sid)
+    return sorted(rows, key=lambda r: r[1])
 
 
 def ctx_for(args):
-    from eval.run import Ctx
-    from memory.llm import LLM
-    cfg = load_config(args.config) | {"store_path": args.db}
-    return Ctx(cfg, LLM(concurrency=cfg["concurrency"]))
+    from memory.system import Ctx
+    return Ctx(load_config(args.config) | {"store_path": args.db})
 
 
 async def cmd_ingest(args) -> None:
@@ -52,18 +54,18 @@ async def cmd_ingest(args) -> None:
     if args.file:
         sessions = json.loads(Path(args.file).read_text())
     else:
-        date = args.date or datetime.now().strftime("%Y/%m/%d (%a) %H:%M")
-        sessions = [{"date": date, "turns": parse_session_text(args.session_text)}]
-    usage = await ingest(ctx.store, ctx.llm, ctx.embedder, args.ns, to_turns(ctx.store, args.ns, sessions), ctx.cfg)
-    print(f"ingested {len(sessions)} session(s) into '{args.ns}': {usage['n_facts']} facts, "
-          f"{usage['input_tokens'] + usage['output_tokens']} tokens, ${usage['cost_usd']:.4f}")
+        sessions = [{"date": args.date, "turns": parse_session_text(args.session_text)}]
+    rows = session_rows(sessions, ctx.store.known_session_ids(args.ns))
+    turns = make_turns(rows, start=ctx.store.session_count(args.ns))
+    u = await ingest(ctx.store, ctx.llm, ctx.embedder, args.ns, turns, ctx.cfg)
+    print(f"ingested {len(rows)} new session(s) into '{args.ns}' ({len(sessions) - len(rows)} already stored): "
+          f"{u['n_facts']} facts, {u['input_tokens'] + u['output_tokens']} tokens, ${u['cost_usd']:.4f}")
 
 
 async def cmd_ask(args) -> None:
     from memory.system import answer_question
     ctx = ctx_for(args)
-    date = args.date or datetime.now().strftime("%Y/%m/%d (%a) %H:%M")
-    out = await answer_question(ctx, args.ns, args.question, date)
+    out, _ = await answer_question(ctx, args.ns, args.question, args.date)
     answer_id = uuid.uuid4().hex[:8]
     ctx.store.save_answer(answer_id, args.ns, args.question, out)
     print(out["answer"])
@@ -75,7 +77,6 @@ async def cmd_ask(args) -> None:
 
 
 def cmd_inspect(args) -> None:
-    from memory.store import Store
     store = Store(args.db)
     ns, question, out = store.get_answer(args.answer_id)
     facts = {f["fact_id"]: f for f in store.get_facts(ns)}
@@ -85,11 +86,8 @@ def cmd_inspect(args) -> None:
         print(f"claim: {c['text']}")
         for cid in c["citations"]:
             if cid in facts:
-                print(f"  [{cid}] fact ({facts[cid]['valid_from']}): {facts[cid]['text']}")
-                tids = facts[cid]["source_turns"]
-            else:
-                tids = [cid]
-            for tid in tids:
+                print(f"  fact {format_fact(facts[cid])}")
+            for tid in facts[cid]["source_turns"] if cid in facts else [cid]:
                 t = turns[tid]
                 print(f"    [{tid}] session {t.session_id} ({t.session_date}) {t.role}: {t.content}")
         print()
@@ -98,12 +96,9 @@ def cmd_inspect(args) -> None:
 
 
 def cmd_facts(args) -> None:
-    from memory.store import Store
     for f in Store(args.db).get_facts(args.ns):
-        if f["superseded_by"] and not args.all:
-            continue
-        tag = f"  [superseded {f['superseded_at']} by {f['superseded_by']}]" if f["superseded_by"] else ""
-        print(f"{f['fact_id']:>5} {f['valid_from']}  {f['text']}{tag}  <- {', '.join(f['source_turns'])}")
+        if args.all or not f["superseded_by"]:
+            print(f"{format_fact(f)}  <- {', '.join(f['source_turns'])}")
 
 
 def main() -> None:
@@ -111,24 +106,34 @@ def main() -> None:
     ap.add_argument("--db", default="memory.db")
     ap.add_argument("--config", default="configs/main.yaml")
     sub = ap.add_subparsers(dest="cmd", required=True)
+
     p = sub.add_parser("ingest")
+    p.set_defaults(func=cmd_ingest)
     p.add_argument("--ns", required=True)
     src = p.add_mutually_exclusive_group(required=True)
     src.add_argument("--file")
     src.add_argument("--session-text")
-    p.add_argument("--date")
+    p.add_argument("--date", default=now_date(), help="session date for --session-text (default: now)")
+
     p = sub.add_parser("ask")
+    p.set_defaults(func=cmd_ask)
     p.add_argument("--ns", required=True)
     p.add_argument("question")
-    p.add_argument("--date", help="question date (default: now)")
+    p.add_argument("--date", default=now_date(), help="question date (default: now)")
+
     p = sub.add_parser("inspect")
+    p.set_defaults(func=cmd_inspect)
     p.add_argument("answer_id")
+
     p = sub.add_parser("facts")
+    p.set_defaults(func=cmd_facts)
     p.add_argument("--ns", required=True)
     p.add_argument("--all", action="store_true", help="include superseded facts")
+
     args = ap.parse_args()
-    {"ingest": lambda: asyncio.run(cmd_ingest(args)), "ask": lambda: asyncio.run(cmd_ask(args)),
-     "inspect": lambda: cmd_inspect(args), "facts": lambda: cmd_facts(args)}[args.cmd]()
+    result = args.func(args)
+    if asyncio.iscoroutine(result):
+        asyncio.run(result)
 
 
 if __name__ == "__main__":

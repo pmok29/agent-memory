@@ -4,12 +4,14 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass
+from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
 
 import yaml
 
 ABSTAIN_ANSWER = "The information is not mentioned in our past conversations."
+DATE_FMT = "%Y/%m/%d (%a) %H:%M"  # LongMemEval date format, e.g. "2023/05/20 (Sat) 02:21"
 
 
 def _merge(base: dict, over: dict) -> dict:
@@ -65,18 +67,37 @@ def is_abstention(question_id: str) -> bool:
 
 @dataclass(frozen=True)
 class Turn:
-    turn_id: str  # "S{i}:T{j}" — i = chronological session index in this haystack, j = turn index
+    turn_id: str  # "S{i}:T{j}": a citation label only, never parsed back
     session_alias: str  # "S{i}"
-    session_id: str  # original LongMemEval session id
+    session_idx: int  # i = chronological session index within the namespace
+    session_id: str  # original session id
     session_date: str
-    idx: int
+    idx: int  # j = turn index within the session
     role: str
     content: str
-    has_answer: bool
+    has_answer: bool = False
+
+
+def session_of(turn_id: str) -> str:
+    """'S3:T4' -> 'S3'."""
+    return turn_id.split(":")[0]
+
+
+def now_date() -> str:
+    return datetime.now().strftime(DATE_FMT)
+
+
+def make_turns(sessions: list[tuple[str, str, list[dict]]], start: int = 0) -> list[Turn]:
+    """The one place turn ids are minted. sessions = [(session_id, date, turns)], already in chronological order."""
+    out = []
+    for i, (sid, date, turns) in enumerate(sessions, start):
+        for j, t in enumerate(turns):
+            out.append(Turn(f"S{i}:T{j}", f"S{i}", i, sid, date, j, t["role"], t["content"], bool(t.get("has_answer"))))
+    return out
 
 
 def sessions_chronological(item: dict) -> list[tuple[str, str, list[dict]]]:
-    """(session_id, date, turns) sorted by date. Dates are 'YYYY/MM/DD (Day) HH:MM' so they sort as strings."""
+    """(session_id, date, turns) sorted by date (stable for ties). DATE_FMT sorts correctly as a string."""
     rows = zip(item["haystack_session_ids"], item["haystack_dates"], item["haystack_sessions"])
     return sorted(rows, key=lambda r: r[1])
 
@@ -86,7 +107,5 @@ def alias_map(item: dict) -> dict[str, str]:
     return {f"S{i}": sid for i, (sid, _, _) in enumerate(sessions_chronological(item))}
 
 
-def iter_turns(item: dict):
-    for i, (sid, date, turns) in enumerate(sessions_chronological(item)):
-        for j, t in enumerate(turns):
-            yield Turn(f"S{i}:T{j}", f"S{i}", sid, date, j, t["role"], t["content"], bool(t.get("has_answer")))
+def iter_turns(item: dict) -> list[Turn]:
+    return make_turns(sessions_chronological(item))

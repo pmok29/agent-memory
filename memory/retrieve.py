@@ -2,16 +2,20 @@
 into a token budget. Facts are expanded to their source turns (+-neighbors) for grounding."""
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+import dataclasses
+from dataclasses import dataclass
 
 import numpy as np
 
-from memory.answer import format_turns
+from memory.answer import format_fact, format_turns
 from memory.data import Turn
 from memory.embed import Embedder
 from memory.store import Store
 
-MAX_TURN_CHARS = 2000  # long assistant turns are clipped in the context so one turn can't eat the budget
+# Long assistant turns are clipped in the context so one turn can't eat the budget. The embedder already
+# truncates at ~512 tokens (about this many characters), so dense retrieval sees roughly the same text.
+MAX_TURN_CHARS = 2000
+TURN_OVERHEAD_TOKENS = 8  # id label, role and newline
 
 
 def est_tokens(text: str) -> int:
@@ -21,7 +25,7 @@ def est_tokens(text: str) -> int:
 def clip(t: Turn) -> Turn:
     if len(t.content) <= MAX_TURN_CHARS:
         return t
-    return Turn(**{**t.__dict__, "content": t.content[:MAX_TURN_CHARS] + " [...]"})
+    return dataclasses.replace(t, content=t.content[:MAX_TURN_CHARS] + " [...]")
 
 
 def rrf(ranked_lists: list[list], k: int) -> list:
@@ -35,81 +39,71 @@ def rrf(ranked_lists: list[list], k: int) -> list:
 def dense_top(ids: list[str], vecs: np.ndarray, qvec: np.ndarray, k: int) -> list[str]:
     if not ids:
         return []
-    sims = vecs @ qvec
-    return [ids[i] for i in np.argsort(-sims)[:k]]
+    return [ids[i] for i in np.argsort(-(vecs @ qvec))[:k]]
 
 
 @dataclass
 class Retrieved:
     context: str
-    fact_ids: list[str] = field(default_factory=list)
-    turn_ids: list[str] = field(default_factory=list)
-    fact_sources: dict[str, list[str]] = field(default_factory=dict)
-    tokens: int = 0
+    turn_ids: list[str]
+    fact_sources: dict[str, list[str]]  # shown fact id -> its source turn ids
+    tokens: int
+
+    @property
+    def allowed_ids(self) -> set[str]:
+        return set(self.fact_sources) | set(self.turn_ids)
 
 
-def pack(facts: list[dict], fact_order: list[str], turns_by_id: dict[str, Turn], ranked: list[tuple[str, str]],
-         budget: int, neighbors: int, show_superseded: bool) -> Retrieved:
-    """Greedily add ranked items (('fact'|'turn', id)) while they fit in the token budget."""
-    fact_by_id = {f["fact_id"]: f for f in facts}
-    order = list(turns_by_id)  # chronological
+def pack(facts: list[dict], turns: list[Turn], ranked: list[tuple[str, str]], budget: int, neighbors: int = 0,
+         show_superseded: bool = True) -> Retrieved:
+    """Greedily add ranked ('fact'|'turn', id) items while they fit the token budget.
+    turns must be chronological; a fact brings its source turns +-neighbors with it."""
+    clipped = {t.turn_id: clip(t) for t in turns}
+    order = list(clipped)
     pos = {tid: i for i, tid in enumerate(order)}
-    chosen_facts: list[str] = []
+    fact_by_id = {f["fact_id"]: f for f in facts}
+    turn_cost = lambda tids: sum(est_tokens(clipped[t].content) + TURN_OVERHEAD_TOKENS for t in tids)
+    chosen_facts: set[str] = set()
     chosen_turns: set[str] = set()
     used = 0
-
-    def fact_line(f: dict) -> str:
-        line = f"[{f['fact_id']}] ({f['valid_from']}) {f['text']}"
-        if show_superseded and f["superseded_by"]:
-            line += f" [SUPERSEDED on {f['superseded_at']} by {f['superseded_by']}]"
-        return line
-
     for kind, item_id in ranked:
         if kind == "fact":
             f = fact_by_id[item_id]
             near = {order[j] for t in f["source_turns"] if t in pos
                     for j in range(max(0, pos[t] - neighbors), min(len(order), pos[t] + neighbors + 1))}
-            add_turns = near - chosen_turns
-            cost = est_tokens(fact_line(f)) + sum(est_tokens(clip(turns_by_id[t]).content) + 8 for t in add_turns)
+            head = est_tokens(format_fact(f, show_superseded))
         else:
-            add_turns = {item_id} - chosen_turns
-            cost = sum(est_tokens(clip(turns_by_id[t]).content) + 8 for t in add_turns)
+            near, head = {item_id}, 0
+        add = near - chosen_turns
+        cost = head + turn_cost(add)
         if used + cost > budget:
             continue
         used += cost
+        chosen_turns |= add
         if kind == "fact":
-            chosen_facts.append(item_id)
-        chosen_turns |= add_turns
+            chosen_facts.add(item_id)
 
-    turns = [clip(turns_by_id[t]) for t in order if t in chosen_turns]
-    shown = [fact_by_id[i] for i in fact_order if i in set(chosen_facts)]
+    shown = [f for f in facts if f["fact_id"] in chosen_facts]
+    shown_turns = [clipped[t] for t in order if t in chosen_turns]
     parts = []
     if shown:
-        parts.append("## Extracted facts (date = when it was said)\n" + "\n".join(fact_line(f) for f in shown))
-    if turns:
-        parts.append("## Conversation excerpts\n" + format_turns(turns))
-    return Retrieved("\n\n".join(parts), [f["fact_id"] for f in shown], [t.turn_id for t in turns],
+        parts.append("## Extracted facts (date = when it was said)\n"
+                     + "\n".join(format_fact(f, show_superseded) for f in shown))
+    if shown_turns:
+        parts.append("## Conversation excerpts\n" + format_turns(shown_turns))
+    return Retrieved("\n\n".join(parts), [t.turn_id for t in shown_turns],
                      {f["fact_id"]: f["source_turns"] for f in shown}, used)
 
 
 async def retrieve(store: Store, embedder: Embedder, ns: str, question: str, cfg: dict) -> Retrieved:
     r, flags = cfg["retrieval"], cfg["ours"]
-    k = r["k"]
     qvec = (await embedder.encode([question]))[0]
-    lists: list[list[tuple[str, str]]] = []
-
-    turn_ids, turn_vecs = store.get_embeddings(ns, "turn")
-    lists.append([("turn", i) for i in dense_top(turn_ids, turn_vecs, qvec, k)])
-    if flags["bm25"]:
-        lists.append([("turn", i) for i in store.bm25(ns, "fts_turns", question, k)])
-
     facts = store.get_facts(ns) if flags["facts"] else []
-    if facts:
-        fact_ids, fact_vecs = store.get_embeddings(ns, "fact")
-        lists.append([("fact", i) for i in dense_top(fact_ids, fact_vecs, qvec, k)])
+    lists: list[list[tuple[str, str]]] = []
+    for kind in ("turn", "fact") if facts else ("turn",):
+        ids, vecs = store.get_embeddings(ns, kind)
+        lists.append([(kind, i) for i in dense_top(ids, vecs, qvec, r["k"])])
         if flags["bm25"]:
-            lists.append([("fact", i) for i in store.bm25(ns, "fts_facts", question, k)])
-
-    turns_by_id = {t.turn_id: t for t in store.get_turns(ns)}
-    return pack(facts, [f["fact_id"] for f in facts], turns_by_id, rrf(lists, r["rrf_k"]),
-                r["budget_tokens"], r["neighbors"], show_superseded=flags["supersession"])
+            lists.append([(kind, i) for i in store.bm25(ns, kind, question, r["k"])])
+    return pack(facts, store.get_turns(ns), rrf(lists, r["rrf_k"]), r["budget_tokens"], r["neighbors"],
+                show_superseded=flags["supersession"])

@@ -30,15 +30,19 @@ def test_turn_ids_are_chronological():
 
 
 def test_store_roundtrip_and_persistence(tmp_path):
+    import numpy as np
+    from memory.llm import usage
     db = tmp_path / "m.db"
-    Store(db).add_turns("q1", list(iter_turns(ITEM)))
+    turns = iter_turns(ITEM)
+    Store(db).commit_ingest("q1", turns, [], np.zeros((3, 4), np.float32), np.zeros((0, 4)), [], usage([], {}))
+    Store(db).commit_ingest("other", turns, [], np.zeros((3, 4), np.float32), np.zeros((0, 4)), [], usage([], {}))
     s = Store(db)  # fresh connection, like a new process
-    s.add_turns("q1", list(iter_turns(ITEM)))  # idempotent
-    turns = s.get_turns("q1")
-    assert [t.turn_id for t in turns] == ["S0:T0", "S1:T0", "S1:T1"]
+    assert s.new_turns("q1", turns) == []
+    assert [t.turn_id for t in s.get_turns("q1")] == ["S0:T0", "S1:T0", "S1:T1"]
+    assert s.get_turns("q1")[0] == turns[0].__class__(**{**turns[0].__dict__, "has_answer": False})
     assert s.session_ids("q1") == {"S0": "early", "S1": "late"}
-    hits = s.db.execute("SELECT item_id FROM fts_turns WHERE ns='q1' AND fts_turns MATCH 'Pune'").fetchall()
-    assert hits == [("S1:T0",)]
+    assert s.bm25("q1", "turn", "Where did I move? Pune", 5) == ["S1:T0"]  # scoped to the namespace
+    assert s.bm25("q1", "turn", "what is the", 5) == []  # stopwords only
 
 
 def test_format_and_citations():
@@ -110,3 +114,22 @@ def test_subset_disjoint_and_stratified():
     assert len(main) == 20 and len(pilot) == 6 and not set(main) & set(pilot)
     assert sum(q.endswith("_abs") for q in pilot) == 2  # pilot forces one per type
     assert select(items, 10, 3, 1) == (main, pilot)
+
+
+def test_llm_concurrent_identical_calls_share_one_request(tmp_path):
+    calls = []
+
+    class SlowMessages:
+        async def create(self, **req):
+            calls.append(req)
+            await asyncio.sleep(0.01)
+            return SimpleNamespace(stop_reason="end_turn", _request_id="r",
+                                   content=[SimpleNamespace(type="text", text="{}")],
+                                   usage=SimpleNamespace(input_tokens=1, output_tokens=1))
+
+    llm = LLM(tmp_path / "c.sqlite", client=SimpleNamespace(messages=SlowMessages()))
+
+    async def both():
+        return await asyncio.gather(llm.complete("m", "x"), llm.complete("m", "x"))
+    asyncio.run(both())
+    assert len(calls) == 1

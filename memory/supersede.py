@@ -7,10 +7,13 @@ Sessions are independent given the extracted facts, so the calls run in parallel
 from __future__ import annotations
 
 import re
+from collections import defaultdict
 
 import numpy as np
 
 from memory.llm import LLM, LLMResult
+
+MAX_CANDIDATES = 5
 
 SYSTEM = """You maintain a user's long-term memory. For each NEW fact you are shown OLD facts from earlier
 conversations. Say which OLD facts the NEW fact updates, i.e. the OLD fact is no longer true or current
@@ -45,26 +48,26 @@ def norm_key(entity: str, attribute: str) -> tuple[str, str]:
     return clean(entity), clean(attribute)
 
 
-def candidates(facts: list[dict], vecs: np.ndarray, new_ids: set[str], threshold: float,
-               max_per_fact: int = 5) -> dict[str, list[str]]:
-    """new fact_id -> facts from earlier sessions worth checking (same key first, then most similar)."""
-    if not facts:
+def candidates(facts: list[dict], vecs: np.ndarray, new_ids: set[str], threshold: float) -> dict[str, list[str]]:
+    """new fact_id -> up to MAX_CANDIDATES facts from earlier sessions: same key first, then most similar."""
+    new_idx = [i for i, f in enumerate(facts) if f["fact_id"] in new_ids]
+    if not new_idx:
         return {}
-    keys = [norm_key(f["entity"], f["attribute"]) for f in facts]
     order = np.array([f["session_order"] for f in facts])
+    keys = [norm_key(f["entity"], f["attribute"]) for f in facts]
+    by_key: dict[tuple, list[int]] = defaultdict(list)
+    for j, key in enumerate(keys):
+        by_key[key].append(j)
+    sims = vecs[new_idx] @ vecs.T  # (new, all)
+    sims[order[None, :] >= order[new_idx][:, None]] = -np.inf  # only facts from earlier sessions
     out: dict[str, list[str]] = {}
-    for i, f in enumerate(facts):
-        if f["fact_id"] not in new_ids:
-            continue
-        older = np.flatnonzero(order < order[i])
-        if not len(older):
-            continue
-        sims = vecs[older] @ vecs[i]
-        same_key = [j for j in older if keys[j] == keys[i]]
-        similar = [older[k] for k in np.argsort(-sims) if sims[k] >= threshold]
-        picked = list(dict.fromkeys(same_key + similar))[:max_per_fact]
+    for row, i in enumerate(new_idx):
+        same_key = [j for j in by_key[keys[i]] if order[j] < order[i]]
+        top = np.argsort(-sims[row])[:MAX_CANDIDATES]
+        similar = [j for j in top if sims[row, j] >= threshold]
+        picked = list(dict.fromkeys(same_key + similar))[:MAX_CANDIDATES]
         if picked:
-            out[f["fact_id"]] = [facts[j]["fact_id"] for j in picked]
+            out[facts[i]["fact_id"]] = [facts[j]["fact_id"] for j in picked]
     return out
 
 

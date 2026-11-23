@@ -50,6 +50,13 @@ def format_turns(turns: list[Turn]) -> str:
     return "\n\n".join(blocks)
 
 
+def format_fact(f: dict, show_superseded: bool = True) -> str:
+    line = f"[{f['fact_id']}] ({f['valid_from']}) {f['text']}"
+    if show_superseded and f["superseded_by"]:
+        line += f" [SUPERSEDED on {f['superseded_at']} by {f['superseded_by']}]"
+    return line
+
+
 def build_prompt(question: str, question_date: str, context: str) -> str:
     return f"<memory>\n{context}\n</memory>\n\nQuestion date: {question_date}\nQuestion: {question}"
 

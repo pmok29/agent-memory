@@ -12,7 +12,7 @@ from memory.data import ABSTAIN_ANSWER, load_config
 from memory.llm import LLM
 from memory.retrieve import rrf
 from memory.store import Store
-from memory.system import run
+from memory.system import Ctx, run
 from memory.validate import validate
 from tests.test_day1 import ITEM
 
@@ -58,8 +58,8 @@ def scripted_client():
 
 def test_ours_end_to_end(tmp_path):
     cfg = load_config("configs/pilot.yaml")
-    ctx = SimpleNamespace(cfg=cfg, llm=LLM(tmp_path / "c.sqlite", client=scripted_client()),
-                          store=Store(tmp_path / "m.db"), embedder=FakeEmbedder())
+    llm = LLM(tmp_path / "c.sqlite", client=scripted_client())
+    ctx = Ctx(cfg, llm, store=Store(tmp_path / "m.db"), embedder=FakeEmbedder())
     out = asyncio.run(run(ITEM, ctx))
 
     facts = {f["fact_id"]: f for f in ctx.store.get_facts("q1")}
@@ -67,13 +67,14 @@ def test_ours_end_to_end(tmp_path):
     assert facts["F0"]["superseded_by"] == "F1" and facts["F0"]["superseded_at"] == "2023/05/20 (Sat) 10:00"
     assert facts["F1"]["superseded_by"] is None  # hallucinated F99 ignored
 
-    assert out["answer"] == "The user moved to Pune."  # rebuilt from supported claims only
+    assert out["answer"] == "You live in Pune."  # model's answer kept; only the unsupported claim is dropped
+    assert [c["text"] for c in out["claims"]] == ["The user moved to Pune."]
     assert [c["text"] for c in out["dropped_claims"]] == ["Unsupported aside."]
     assert out["cited_turns"] == ["S1:T0"]  # F1 expanded to its source turn
     assert out["ingest"]["calls"] == 3
 
     # Persistence: a fresh Store on the same file sees the namespace and does not re-ingest.
-    ctx.store = Store(tmp_path / "m.db")
+    ctx = Ctx(cfg, llm, store=Store(tmp_path / "m.db"), embedder=FakeEmbedder())
     out2 = asyncio.run(run(ITEM, ctx))
     assert out2["ingest"]["calls"] == 3 and out2["answer"] == out["answer"]
 
@@ -90,14 +91,10 @@ def test_rrf_rewards_agreement():
 def test_cli_flow_persists_across_processes(tmp_path, monkeypatch, capsys):
     """ingest -> (new process) ask -> inspect, using the real CLI functions with fakes injected."""
     import cli
-    from eval.run import Ctx
-
     client = scripted_client()
     def fake_ctx(args):
         cfg = load_config(args.config) | {"store_path": args.db}
-        ctx = Ctx(cfg, LLM(tmp_path / "c.sqlite", client=client))
-        ctx.__dict__["embedder"] = FakeEmbedder()  # pre-fill the cached_property
-        return ctx
+        return Ctx(cfg, LLM(tmp_path / "c.sqlite", client=client), embedder=FakeEmbedder())
     monkeypatch.setattr(cli, "ctx_for", fake_ctx)
     db = str(tmp_path / "m.db")
     sessions = [{"session_id": sid, "date": d, "turns": s} for sid, d, s in
@@ -109,12 +106,15 @@ def test_cli_flow_persists_across_processes(tmp_path, monkeypatch, capsys):
         cli.main()
 
     main("ingest", "--ns", "demo", "--file", str(tmp_path / "s.json"))
+    main("ingest", "--ns", "demo", "--file", str(tmp_path / "s.json"))  # same file again: no-op
+    assert "ingested 0 new session(s) into 'demo' (2 already stored)" in capsys.readouterr().out
+    assert Store(db).session_count("demo") == 2
     main("ask", "--ns", "demo", "Where do I live?", "--date", "2023/06/01 (Thu) 10:00")
     answer_id = capsys.readouterr().out.split("answer id: ")[1].split()[0]
     main("inspect", answer_id)
     shown = capsys.readouterr().out
-    assert "[F1] fact (2023/05/20 (Sat) 10:00): The user moved to Pune." in shown
+    assert "fact [F1] (2023/05/20 (Sat) 10:00) The user moved to Pune." in shown
     assert "session late (2023/05/20 (Sat) 10:00) user: I moved to Pune." in shown
     assert "DROPPED (no valid citation): Unsupported aside." in shown
     main("facts", "--ns", "demo", "--all")
-    assert "[superseded 2023/05/20 (Sat) 10:00 by F1]" in capsys.readouterr().out
+    assert "[SUPERSEDED on 2023/05/20 (Sat) 10:00 by F1]" in capsys.readouterr().out
