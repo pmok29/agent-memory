@@ -5,7 +5,7 @@ REV := 98d7416c24c778c2fee6e6f3006e7a073259d48f
 SHA256 := d6f21ea9d60a0d56f34a05b609c79c88a451d2ae03597821ea3d5a9678c3a442
 DATA := data/raw/longmemeval_s_cleaned.json
 
-.PHONY: setup data subset test run
+.PHONY: setup data subset test run judge report eval
 
 setup:
 	python3 -m venv .venv
@@ -27,3 +27,16 @@ test:
 # make run SYSTEM=fc CONFIG=configs/pilot.yaml LIMIT=5
 run: $(DATA)
 	$(PY) -m eval.run --config $(CONFIG) --system $(SYSTEM) $(if $(LIMIT),--limit $(LIMIT))
+
+judge:
+	$(PY) -m eval.judge --config $(CONFIG)
+
+# Rebuild every table from committed raw outputs. No API calls.
+report:
+	$(PY) -m eval.report --config $(CONFIG)
+
+# Full pipeline: every system -> judge -> report. Reruns are free thanks to the LLM cache.
+SYSTEMS ?= fc rag ours
+eval: $(DATA)
+	for s in $(SYSTEMS); do $(PY) -m eval.run --config $(CONFIG) --system $$s || exit 1; done
+	$(MAKE) judge report CONFIG=$(CONFIG)
