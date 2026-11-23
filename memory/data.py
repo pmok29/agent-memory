@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import random
 from dataclasses import dataclass
 from datetime import datetime
@@ -22,8 +23,21 @@ def _merge(base: dict, over: dict) -> dict:
     return out
 
 
+def load_env(path: str | Path = ".env") -> None:
+    """Load KEY=VALUE lines from a git-ignored .env into the environment (existing variables win)."""
+    p = Path(path)
+    if not p.exists():
+        return
+    for line in p.read_text().splitlines():
+        key, sep, value = line.strip().partition("=")
+        if sep and key and not key.startswith("#"):
+            os.environ.setdefault(key.strip(), value.strip().strip("'\""))
+
+
 def load_config(path: str | Path) -> dict:
-    """Load YAML. A config with `extends: <path>` (relative to this file) is deep-merged over that base."""
+    """Load YAML. A config with `extends: <path>` (relative to this file) is deep-merged over that base.
+    Also loads API keys from .env."""
+    load_env()
     cfg = yaml.safe_load(Path(path).read_text())
     base = cfg.pop("extends", None)
     return _merge(load_config(Path(path).parent / base), cfg) if base else cfg
