@@ -22,10 +22,10 @@ def _merge(base: dict, over: dict) -> dict:
 
 
 def load_config(path: str | Path) -> dict:
-    """Load YAML. A config with `extends: <path>` is deep-merged over that base (used for ablations)."""
+    """Load YAML. A config with `extends: <path>` (relative to this file) is deep-merged over that base."""
     cfg = yaml.safe_load(Path(path).read_text())
     base = cfg.pop("extends", None)
-    return _merge(load_config(base), cfg) if base else cfg
+    return _merge(load_config(Path(path).parent / base), cfg) if base else cfg
 
 
 @lru_cache(maxsize=2)

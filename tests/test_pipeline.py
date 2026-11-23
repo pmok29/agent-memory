@@ -118,3 +118,30 @@ def test_cli_flow_persists_across_processes(tmp_path, monkeypatch, capsys):
     assert "DROPPED (no valid citation): Unsupported aside." in shown
     main("facts", "--ns", "demo", "--all")
     assert "[SUPERSEDED on 2023/05/20 (Sat) 10:00 by F1]" in capsys.readouterr().out
+
+
+def test_cli_rejects_out_of_order_and_empty_sessions(tmp_path, monkeypatch):
+    import pytest
+    import cli
+    client = scripted_client()
+    monkeypatch.setattr(cli, "ctx_for", lambda args: Ctx(load_config(args.config) | {"store_path": args.db},
+                                                          LLM(tmp_path / "c.sqlite", client=client), embedder=FakeEmbedder()))
+    db = str(tmp_path / "m.db")
+
+    def main(*argv):
+        monkeypatch.setattr("sys.argv", ["mem", "--db", db, "--config", "configs/pilot.yaml", *argv])
+        cli.main()
+
+    main("ingest", "--ns", "d", "--session-text", "user: I moved to Pune.", "--date", "2023/05/20 (Sat) 10:00")
+    with pytest.raises(SystemExit, match="older than the newest"):
+        main("ingest", "--ns", "d", "--session-text", "user: I live in Delhi.", "--date", "2023/05/01 (Mon) 09:00")
+    with pytest.raises(SystemExit, match="no turns"):
+        main("ingest", "--ns", "d", "--session-text", "User - hello", "--date", "2023/06/01 (Thu) 09:00")
+
+
+def test_store_path_changes_with_ingest_settings():
+    from memory.system import ingest_hash
+    cfg = load_config("configs/pilot.yaml")
+    assert "{ingest_hash}" in cfg["store_path"]
+    assert ingest_hash(cfg) != ingest_hash({**cfg, "supersede": {"threshold": 0.7}})
+    assert ingest_hash(cfg) == ingest_hash(load_config("configs/ablations/no_bm25.yaml"))  # retrieval-only ablation shares memory

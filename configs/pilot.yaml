@@ -1,4 +1,4 @@
 # Pilot: 30 questions disjoint from the main subset. Hyperparameters are tuned here only, then frozen.
-extends: configs/main.yaml
+extends: main.yaml
 run_id: pilot
 subset: data/subset_pilot.json

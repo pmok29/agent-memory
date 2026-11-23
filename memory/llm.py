@@ -83,13 +83,13 @@ class LLM:
         if row:
             text, usage, cached = row[0], json.loads(row[1]), True
         else:
-            if key not in self.inflight:
-                self.inflight[key] = asyncio.ensure_future(self._call(key, req, schema is not None))
-            try:
-                text, usage = await asyncio.shield(self.inflight[key])
-            finally:
-                self.inflight.pop(key, None)
-            cached = False
+            shared = key in self.inflight  # an identical request is already running: reuse its result
+            if not shared:
+                fut = asyncio.ensure_future(self._call(key, req, schema is not None))
+                fut.add_done_callback(lambda _: self.inflight.pop(key, None))
+                self.inflight[key] = fut
+            text, usage = await asyncio.shield(self.inflight[key])
+            cached = shared
         if usage.get("stop_reason", "end_turn") not in OK_STOPS:
             raise LLMError(f"{model} stopped with {usage['stop_reason']} (request {usage.get('request_id')})")
         return LLMResult(text, model, usage["input_tokens"], usage["output_tokens"], usage["latency_s"], cached)
@@ -124,7 +124,10 @@ def cost_usd(prices: dict, model: str, input_tokens: int, output_tokens: int) ->
 
 
 def usage(results: list[LLMResult], prices: dict) -> dict:
-    """Aggregate token, latency and dollar usage over calls. Cached calls count at their original cost."""
+    """Aggregate token, latency and dollar usage over calls.
+
+    Cached and shared calls count at their original cost on purpose: each question is costed as if the system
+    had run on it alone, independent of our cache. Actual spend is the sum over the cache table."""
     return {
         "calls": len(results),
         "input_tokens": sum(r.input_tokens for r in results),

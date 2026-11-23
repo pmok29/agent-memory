@@ -56,6 +56,13 @@ async def cmd_ingest(args) -> None:
     else:
         sessions = [{"date": args.date, "turns": parse_session_text(args.session_text)}]
     rows = session_rows(sessions, ctx.store.known_session_ids(args.ns))
+    if any(not turns for _, _, turns in rows):
+        raise SystemExit("a session has no turns; write lines as 'user: ...' / 'assistant: ...'")
+    latest = ctx.store.latest_session_date(args.ns)
+    if latest and rows and rows[0][1] < latest:
+        # Session order is chronology for supersession; inserting into the past would let old facts win.
+        raise SystemExit(f"session dated {rows[0][1]} is older than the newest stored session ({latest}); "
+                         "sessions must be ingested in date order")
     turns = make_turns(rows, start=ctx.store.session_count(args.ns))
     u = await ingest(ctx.store, ctx.llm, ctx.embedder, args.ns, turns, ctx.cfg)
     print(f"ingested {len(rows)} new session(s) into '{args.ns}' ({len(sessions) - len(rows)} already stored): "
@@ -88,8 +95,11 @@ def cmd_inspect(args) -> None:
             if cid in facts:
                 print(f"  fact {format_fact(facts[cid])}")
             for tid in facts[cid]["source_turns"] if cid in facts else [cid]:
-                t = turns[tid]
-                print(f"    [{tid}] session {t.session_id} ({t.session_date}) {t.role}: {t.content}")
+                t = turns.get(tid)
+                if t is None:
+                    print(f"    [{tid}] unknown id (not in this namespace)")
+                else:
+                    print(f"    [{tid}] session {t.session_id} ({t.session_date}) {t.role}: {t.content}")
         print()
     for c in out["dropped_claims"]:
         print(f"DROPPED (no valid citation): {c['text']}  cited {c['citations']}")

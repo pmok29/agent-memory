@@ -59,15 +59,26 @@ def fts_query(ns: str, text: str) -> str:
     return f"ns : {quote(ns)} AND text : ({' OR '.join(quote(w) for w in terms)})"
 
 
+SCHEMA_VERSION = 2
+
+
 class Store:
     def __init__(self, path: str | Path = "memory.db"):
         self.db = connect(path)
+        version = self.db.execute("PRAGMA user_version").fetchone()[0]
+        has_tables = self.db.execute("SELECT 1 FROM sqlite_master WHERE name = 'sessions'").fetchone()
+        if has_tables and version != SCHEMA_VERSION:
+            raise SystemExit(f"{path} has schema v{version}, expected v{SCHEMA_VERSION}; delete it and re-ingest")
         self.db.executescript(SCHEMA)
+        self.db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
 
     # ---- reads --------------------------------------------------------------------------------------------
 
     def session_count(self, ns: str) -> int:
         return self.db.execute("SELECT COUNT(*) FROM sessions WHERE ns = ?", (ns,)).fetchone()[0]
+
+    def latest_session_date(self, ns: str) -> str | None:
+        return self.db.execute("SELECT MAX(session_date) FROM sessions WHERE ns = ?", (ns,)).fetchone()[0]
 
     def known_session_ids(self, ns: str) -> set[str]:
         return {r[0] for r in self.db.execute("SELECT session_id FROM sessions WHERE ns = ?", (ns,))}

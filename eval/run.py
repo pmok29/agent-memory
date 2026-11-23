@@ -20,7 +20,8 @@ SYSTEMS = {
 
 
 def make_record(item: dict, system: str, out: dict, prices: dict) -> dict:
-    """Common fields plus everything else the system returned (answer, claims, diagnostics...)."""
+    """Common fields plus everything else the system returned (answer, claims, diagnostics...).
+    Token, latency, cost and `cached` fields cover answer time only; ingestion is in the separate `ingest` field."""
     out = dict(out)
     calls = out.pop("llm")
     aliases = alias_map(item)

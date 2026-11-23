@@ -1,12 +1,24 @@
 """OURS: per-question namespace -> ingest (once, persisted) -> hybrid retrieve -> cited answer -> validator."""
 from __future__ import annotations
 
+import hashlib
+import json
+
 from memory.answer import answer, cited_turn_ids
 from memory.data import iter_turns
 from memory.ingest import ingest
 from memory.llm import LLM
 from memory.retrieve import retrieve
 from memory.validate import validate
+
+
+def ingest_hash(cfg: dict) -> str:
+    """Hash of everything that shapes stored memory. Changing any of it gives a fresh store, so tuning runs never
+    silently reuse facts or supersessions built with other settings."""
+    from memory import extract, supersede
+    key = [cfg["models"]["extract"], cfg["models"]["thinking"], cfg["embedder"], cfg["supersede"],
+           extract.SYSTEM, extract.SCHEMA, supersede.SYSTEM, supersede.SCHEMA, supersede.MAX_CANDIDATES]
+    return hashlib.sha256(json.dumps(key, sort_keys=True).encode()).hexdigest()[:10]
 
 
 class Ctx:
@@ -21,7 +33,7 @@ class Ctx:
     def store(self):
         if self._store is None:
             from memory.store import Store
-            self._store = Store(self.cfg["store_path"])
+            self._store = Store(self.cfg["store_path"].format(ingest_hash=ingest_hash(self.cfg)))
         return self._store
 
     @property

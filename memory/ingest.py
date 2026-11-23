@@ -29,7 +29,11 @@ async def ingest(store: Store, llm: LLM, embedder: Embedder, ns: str, turns: lis
 
     # Turn embeddings don't depend on extraction: compute them while the LLM calls are in flight.
     turn_vecs_task = asyncio.create_task(embedder.encode([t.content for t in new_turns]))
-    extracted = await asyncio.gather(*(extract_session(llm, models, s) for s in sessions))
+    try:
+        extracted = await asyncio.gather(*(extract_session(llm, models, s) for s in sessions))
+    except BaseException:
+        turn_vecs_task.cancel()
+        raise
 
     existing = store.get_facts(ns)
     new_facts, new_ids_by_session = [], []

@@ -19,7 +19,7 @@ models:
   thinking: disabled
 
 embedder: BAAI/bge-small-en-v1.5
-store_path: cache/memory.db   # persistent memory; one namespace per question_id
+store_path: cache/memory-{ingest_hash}.db   # one namespace per question_id; keyed by ingestion settings
 
 supersede:
   threshold: 0.8        # cosine similarity for candidate pairs (same entity+attribute is always a candidate)
