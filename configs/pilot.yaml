@@ -1,0 +1,36 @@
+run_id: pilot
+subset: data/subset_pilot.json
+
+dataset:
+  repo: xiaowu0162/longmemeval-cleaned
+  file: longmemeval_s_cleaned.json
+  revision: 98d7416c24c778c2fee6e6f3006e7a073259d48f
+  sha256: d6f21ea9d60a0d56f34a05b609c79c88a451d2ae03597821ea3d5a9678c3a442
+  local_path: data/raw/longmemeval_s_cleaned.json
+
+seed: 42
+
+models:
+  answer: claude-haiku-5-5
+  extract: claude-haiku-5-5
+  judge: claude-sonnet-5-5
+  # Haiku 5.5 rejects non-default temperature; determinism comes from the LLM cache.
+  # Thinking is disabled for answer/extract to keep cost and output stable.
+  thinking: disabled
+
+embedder: BAAI/bge-small-en-v1.5
+
+retrieval:
+  budget_tokens: 3000
+  rag_top_k: 20
+
+concurrency: 6
+
+# USD per 1M tokens, Anthropic first-party prices as of 2026-11-03.
+# Haiku 5.5 charges a higher rate once the prompt exceeds 100K tokens.
+prices:
+  claude-haiku-5-5:
+    - {max_input: 100000, input: 0.10, output: 0.50}
+    - {max_input: null, input: 0.50, output: 2.50}
+  claude-sonnet-5-5:
+    - {max_input: null, input: 2.00, output: 10.00}

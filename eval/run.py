@@ -1,0 +1,90 @@
+"""Run one system over a subset: results/raw/<run_id>/<system>.jsonl (one record per question, resumable)."""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import importlib
+import json
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+from memory.data import alias_map, load_config, load_dataset, load_subset
+from memory.llm import LLM, cost_usd
+
+SYSTEMS = {
+    "fc": "baselines.full_context",
+}
+
+
+@dataclass
+class Ctx:
+    cfg: dict
+    llm: LLM
+
+
+def make_record(item: dict, system: str, out: dict, prices: dict) -> dict:
+    aliases = alias_map(item)
+    calls = out["llm"]
+    cited_sessions = {aliases.get(t.split(":")[0]) for t in out["cited_turns"]}
+    return {
+        "question_id": item["question_id"],
+        "question_type": item["question_type"],
+        "system": system,
+        "answer": out["answer"],
+        "abstain": out["abstain"],
+        "claims": out["claims"],
+        "cited_turns": out["cited_turns"],
+        "cited_sessions": sorted(s for s in cited_sessions if s),
+        "input_tokens": sum(c.input_tokens for c in calls),
+        "output_tokens": sum(c.output_tokens for c in calls),
+        "latency_s": sum(c.latency_s for c in calls),
+        "cost_usd": sum(cost_usd(prices, c.model, c.input_tokens, c.output_tokens) for c in calls),
+        "cached": all(c.cached for c in calls),
+    }
+
+
+async def run(cfg: dict, system: str, limit: int | None) -> Path:
+    items = load_dataset(cfg)
+    qids = load_subset(cfg)[:limit]
+    out_path = Path("results/raw") / cfg["run_id"] / f"{system}.jsonl"
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    done = {json.loads(line)["question_id"] for line in out_path.open()} if out_path.exists() else set()
+    todo = [q for q in qids if q not in done]
+    print(f"{system}: {len(done)} done, {len(todo)} to run -> {out_path}")
+
+    ctx = Ctx(cfg, LLM(concurrency=cfg["concurrency"], thinking=cfg["models"]["thinking"]))
+    fn = importlib.import_module(SYSTEMS[system]).run
+
+    async def one(qid: str):
+        try:
+            return make_record(items[qid], system, await fn(items[qid], ctx), cfg["prices"])
+        except Exception as e:  # keep going; a failed question is retried on the next run
+            print(f"  FAILED {qid}: {type(e).__name__}: {e}", file=sys.stderr)
+
+    failed = 0
+    with out_path.open("a") as f:
+        for coro in asyncio.as_completed([one(q) for q in todo]):
+            rec = await coro
+            if rec is None:
+                failed += 1
+                continue
+            f.write(json.dumps(rec) + "\n")
+            f.flush()
+            print(f"  {rec['question_id']} in={rec['input_tokens']} out={rec['output_tokens']} ${rec['cost_usd']:.4f}")
+    if failed:
+        print(f"{failed} questions failed; rerun to retry them", file=sys.stderr)
+    return out_path
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--config", required=True)
+    ap.add_argument("--system", required=True, choices=sorted(SYSTEMS))
+    ap.add_argument("--limit", type=int, help="only the first N subset questions (smoke tests)")
+    args = ap.parse_args()
+    asyncio.run(run(load_config(args.config), args.system, args.limit))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,24 @@
+[project]
+name = "agent-memory"
+version = "0.1.0"
+description = "Persistent memory for LLM agents with claim-level provenance, evaluated on LongMemEval-S"
+requires-python = ">=3.11"
+dependencies = [
+    "anthropic>=2.12",
+    "pyyaml>=6",
+    "numpy>=1.26",
+    "sentence-transformers>=3",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+mem = "cli:main"
+
+[tool.setuptools]
+packages = ["memory", "baselines", "eval"]
+py-modules = ["cli"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

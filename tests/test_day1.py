@@ -1,0 +1,85 @@
+import asyncio
+import json
+from types import SimpleNamespace
+
+from eval.select_subset import select
+from memory.answer import cited_turn_ids, format_turns
+from memory.data import alias_map, iter_turns
+from memory.llm import LLM, cost_usd
+from memory.store import Store
+
+ITEM = {
+    "question_id": "q1",
+    "question_type": "knowledge-update",
+    "question": "Where do I live?",
+    "question_date": "2023/06/01 (Thu) 10:00",
+    "haystack_session_ids": ["late", "early"],
+    "haystack_dates": ["2023/05/20 (Sat) 10:00", "2023/05/01 (Mon) 09:00"],
+    "haystack_sessions": [
+        [{"role": "user", "content": "I moved to Pune.", "has_answer": True}, {"role": "assistant", "content": "Nice!"}],
+        [{"role": "user", "content": "I live in Delhi."}],
+    ],
+}
+
+
+def test_turn_ids_are_chronological():
+    turns = list(iter_turns(ITEM))
+    assert [t.turn_id for t in turns] == ["S0:T0", "S1:T0", "S1:T1"]
+    assert turns[0].session_id == "early" and turns[1].has_answer
+    assert alias_map(ITEM) == {"S0": "early", "S1": "late"}
+
+
+def test_store_roundtrip_and_persistence(tmp_path):
+    db = tmp_path / "m.db"
+    Store(db).add_turns("q1", list(iter_turns(ITEM)))
+    s = Store(db)  # fresh connection, like a new process
+    s.add_turns("q1", list(iter_turns(ITEM)))  # idempotent
+    turns = s.get_turns("q1")
+    assert [t.turn_id for t in turns] == ["S0:T0", "S1:T0", "S1:T1"]
+    assert s.session_ids("q1") == {"S0": "early", "S1": "late"}
+    hits = s.db.execute("SELECT turn_id FROM fts_turns WHERE ns='q1' AND fts_turns MATCH 'Pune'").fetchall()
+    assert hits == [("S1:T0",)]
+
+
+def test_format_and_citations():
+    text = format_turns(list(iter_turns(ITEM)))
+    assert "### Session S0 (2023/05/01 (Mon) 09:00)\n[S0:T0] user: I live in Delhi." in text
+    claims = [{"text": "a", "citations": ["[S1:T0]", "F3"]}, {"text": "b", "citations": ["S1:T0"]}]
+    assert cited_turn_ids(claims, {"F3": ["S0:T0"]}) == ["S1:T0", "S0:T0"]
+
+
+def test_cost_tiers():
+    prices = {"m": [{"max_input": 100, "input": 1.0, "output": 2.0}, {"max_input": None, "input": 5.0, "output": 10.0}]}
+    assert cost_usd(prices, "m", 100, 10) == (100 * 1 + 10 * 2) / 1e6
+    assert cost_usd(prices, "m", 101, 10) == (101 * 5 + 10 * 10) / 1e6
+
+
+def test_llm_cache_hits_skip_api(tmp_path):
+    calls = []
+
+    class FakeMessages:
+        async def create(self, **req):
+            calls.append(req)
+            return SimpleNamespace(
+                stop_reason="end_turn", _request_id="r",
+                content=[SimpleNamespace(type="text", text=json.dumps({"ok": True}))],
+                usage=SimpleNamespace(input_tokens=10, output_tokens=2),
+            )
+
+    llm = LLM(tmp_path / "c.sqlite", client=SimpleNamespace(messages=FakeMessages()))
+    r1 = asyncio.run(llm.complete("m", "hi", schema={"type": "object"}))
+    r2 = asyncio.run(llm.complete("m", "hi", schema={"type": "object"}))
+    assert len(calls) == 1 and not r1.cached and r2.cached and r2.json() == {"ok": True}
+    assert calls[0]["output_config"]["format"]["type"] == "json_schema"
+
+
+def test_subset_disjoint_and_stratified():
+    items = {}
+    for t in ("a", "b"):
+        for i in range(40):
+            items[f"{t}{i}"] = {"question_type": t}
+        items[f"{t}x_abs"] = {"question_type": t}
+    main, pilot = select(items, per_type_main=10, per_type_pilot=3, seed=1)
+    assert len(main) == 20 and len(pilot) == 6 and not set(main) & set(pilot)
+    assert sum(q.endswith("_abs") for q in pilot) == 2  # pilot forces one per type
+    assert select(items, 10, 3, 1) == (main, pilot)
