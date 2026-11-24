@@ -145,3 +145,24 @@ def test_store_path_changes_with_ingest_settings():
     assert "{ingest_hash}" in cfg["store_path"]
     assert ingest_hash(cfg) != ingest_hash({**cfg, "supersede": {"threshold": 0.7}})
     assert ingest_hash(cfg) == ingest_hash(load_config("configs/ablations/no_bm25.yaml"))  # retrieval-only ablation shares memory
+
+
+def test_truncated_extraction_keeps_turns_and_is_counted(tmp_path):
+    """A session whose extraction is cut off (e.g. a repetition loop) still stores its turns; only its facts are lost."""
+    from memory.data import iter_turns
+    from memory.ingest import ingest
+    base = scripted_client().messages.create
+
+    async def create(**req):
+        resp = await base(**req)
+        if "Pune" in req["messages"][0]["content"]:
+            resp.stop_reason = "max_tokens"
+        return resp
+
+    cfg = load_config("configs/pilot.yaml")
+    llm = LLM(tmp_path / "c.sqlite", client=SimpleNamespace(messages=SimpleNamespace(create=create)))
+    store = Store(tmp_path / "m.db")
+    u = asyncio.run(ingest(store, llm, FakeEmbedder(), "q1", iter_turns(ITEM), cfg))
+    assert u["extract_failed"] == 1 and u["n_facts"] == 1 and u["calls"] == 2  # truncated call still costed
+    assert len(store.get_turns("q1")) == len(iter_turns(ITEM))
+    assert store.ingest_usage("q1")["extract_failed"] == 1

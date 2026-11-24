@@ -95,6 +95,7 @@ def compute(run_dir: Path, items: dict[str, dict]) -> dict:
                                                 for r in recs if "ingest" in r]) if any("ingest" in r for r in recs) else None,
             "ingest_cost_per_question_usd": mean([r["ingest"]["cost_usd"] for r in recs if "ingest" in r])
             if any("ingest" in r for r in recs) else None,
+            "extract_failed_sessions": sum(r["ingest"].get("extract_failed", 0) for r in recs if "ingest" in r),
         }
 
     if REFERENCE in correct_by:

@@ -24,7 +24,11 @@ OLLAMA_NUM_CTX = 12288  # fits a 4B model's KV cache in 8 GB RAM
 
 
 class LLMError(RuntimeError):
-    pass
+    """A response that stopped abnormally (truncated, refused). .result keeps its usage so it is still costed."""
+
+    def __init__(self, msg: str, result: "LLMResult"):
+        super().__init__(msg)
+        self.result = result
 
 
 def connect(path: str | Path) -> sqlite3.Connection:
@@ -95,9 +99,10 @@ class LLM:
                 self.inflight[key] = fut
             text, usage = await asyncio.shield(self.inflight[key])
             cached = shared
+        res = LLMResult(text, model, usage["input_tokens"], usage["output_tokens"], usage["latency_s"], cached)
         if usage.get("stop_reason", "end_turn") not in OK_STOPS:
-            raise LLMError(f"{model} stopped with {usage['stop_reason']} (request {usage.get('request_id')})")
-        return LLMResult(text, model, usage["input_tokens"], usage["output_tokens"], usage["latency_s"], cached)
+            raise LLMError(f"{model} stopped with {usage['stop_reason']} (request {usage.get('request_id')})", res)
+        return res
 
     async def _call(self, key: str, req: dict, expect_json: bool) -> tuple[str, dict]:
         model = req["model"]

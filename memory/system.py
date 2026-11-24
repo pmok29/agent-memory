@@ -17,7 +17,7 @@ def ingest_hash(cfg: dict) -> str:
     silently reuse facts or supersessions built with other settings."""
     from memory import extract, supersede
     key = [cfg["models"]["extract"], cfg["models"]["thinking"], cfg["embedder"], cfg["supersede"],
-           extract.SYSTEM, extract.SCHEMA, supersede.SYSTEM, supersede.SCHEMA, supersede.MAX_CANDIDATES]
+           extract.SYSTEM, extract.SCHEMA, extract.MAX_TOKENS, supersede.SYSTEM, supersede.SCHEMA, supersede.MAX_CANDIDATES]
     return hashlib.sha256(json.dumps(key, sort_keys=True).encode()).hexdigest()[:10]
 
 

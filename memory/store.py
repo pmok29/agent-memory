@@ -34,7 +34,7 @@ CREATE TABLE IF NOT EXISTS embeddings (
 );
 CREATE TABLE IF NOT EXISTS ingest_log (
     ns TEXT, n_sessions INTEGER, n_facts INTEGER, calls INTEGER,
-    input_tokens INTEGER, output_tokens INTEGER, cost_usd REAL
+    input_tokens INTEGER, output_tokens INTEGER, cost_usd REAL, extract_failed INTEGER
 );
 CREATE TABLE IF NOT EXISTS answers (
     answer_id TEXT PRIMARY KEY, ns TEXT, question TEXT, output_json TEXT
@@ -59,7 +59,7 @@ def fts_query(ns: str, text: str) -> str:
     return f"ns : {quote(ns)} AND text : ({' OR '.join(quote(w) for w in terms)})"
 
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 class Store:
@@ -133,8 +133,8 @@ class Store:
     def ingest_usage(self, ns: str) -> dict:
         r = self.db.execute(
             "SELECT COALESCE(SUM(calls),0), COALESCE(SUM(input_tokens),0), COALESCE(SUM(output_tokens),0), "
-            "COALESCE(SUM(cost_usd),0) FROM ingest_log WHERE ns = ?", (ns,)).fetchone()
-        return dict(zip(("calls", "input_tokens", "output_tokens", "cost_usd"), r))
+            "COALESCE(SUM(cost_usd),0), COALESCE(SUM(extract_failed),0) FROM ingest_log WHERE ns = ?", (ns,)).fetchone()
+        return dict(zip(("calls", "input_tokens", "output_tokens", "cost_usd", "extract_failed"), r))
 
     # ---- writes -------------------------------------------------------------------------------------------
 
@@ -167,9 +167,10 @@ class Store:
                 "UPDATE facts SET superseded_by = ?, superseded_at = ? WHERE ns = ? AND fact_id = ? AND superseded_by IS NULL",
                 [(new, date, ns, old) for old, new, date in sorted(supersessions, key=lambda p: p[2])],
             )
-            self.db.execute("INSERT INTO ingest_log VALUES (?, ?, ?, ?, ?, ?, ?)",
+            self.db.execute("INSERT INTO ingest_log VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                             (ns, len({t.session_alias for t in turns}), len(facts), usage["calls"],
-                             usage["input_tokens"], usage["output_tokens"], usage["cost_usd"]))
+                             usage["input_tokens"], usage["output_tokens"], usage["cost_usd"],
+                             usage.get("extract_failed", 0)))
 
     def save_answer(self, answer_id: str, ns: str, question: str, out: dict) -> None:
         keep = {k: out[k] for k in ("answer", "claims", "abstain", "dropped_claims")}

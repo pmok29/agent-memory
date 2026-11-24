@@ -23,7 +23,7 @@ async def ingest(store: Store, llm: LLM, embedder: Embedder, ns: str, turns: lis
     """Ingest turns (whole sessions). Returns this batch's usage (zeros if nothing was new)."""
     new_turns = store.new_turns(ns, turns)
     if not new_turns:
-        return {**usage([], cfg["prices"]), "n_facts": 0}
+        return {**usage([], cfg["prices"]), "extract_failed": 0, "n_facts": 0}
     models = cfg["models"]
     sessions = [list(g) for _, g in groupby(new_turns, key=lambda t: t.session_idx)]
 
@@ -39,7 +39,7 @@ async def ingest(store: Store, llm: LLM, embedder: Embedder, ns: str, turns: lis
     new_facts, new_ids_by_session = [], []
     for sess, (facts, _) in zip(sessions, extracted):
         ids = []
-        for f in facts:
+        for f in facts or []:
             ids.append(f"F{len(existing) + len(new_facts)}")
             new_facts.append({**f, "fact_id": ids[-1], "valid_from": sess[0].session_date,
                               "session_order": sess[0].session_idx})
@@ -58,6 +58,6 @@ async def ingest(store: Store, llm: LLM, embedder: Embedder, ns: str, turns: lis
     supersessions = [(old, new, by_id[new]["valid_from"]) for pairs, _ in checked for old, new in pairs]
 
     results = [res for _, res in extracted] + [res for _, res in checked if res is not None]
-    batch = usage(results, cfg["prices"])
+    batch = usage(results, cfg["prices"]) | {"extract_failed": sum(facts is None for facts, _ in extracted)}
     store.commit_ingest(ns, new_turns, new_facts, await turn_vecs_task, fact_vecs, supersessions, batch)
     return {**batch, "n_facts": len(new_facts)}

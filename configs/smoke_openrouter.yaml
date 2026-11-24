@@ -7,7 +7,7 @@ models:
   answer: openrouter/qwen/qwen3-30b-a3b-instruct-2507
   extract: openrouter/qwen/qwen3-30b-a3b-instruct-2507
   judge: openrouter/qwen/qwen3-30b-a3b-instruct-2507
-concurrency: 4
+concurrency: 1
 prices:  # USD per 1M tokens, OpenRouter listing on 2026-11-23
   openrouter/qwen/qwen3-30b-a3b-instruct-2507:
     - {max_input: null, input: 0.10, output: 0.30}

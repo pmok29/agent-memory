@@ -45,6 +45,10 @@ def render(m: dict, cfg: dict) -> str:
             f"| {pct(r['citation_precision_session'])} | {pct(r['citation_recall_session'])} | {pct(r['citation_turn_recall'])} "
             f"| {num(r['tokens_per_query'])} | {num(r['cost_per_query_usd'], '{:.4f}')} "
             f"| {num(r['latency_p50_s'], '{:.1f}')} / {num(r['latency_p95_s'], '{:.1f}')} | {num(r['ingest_tokens_per_question'])} |")
+    failed = {s: S[s]["extract_failed_sessions"] for s in names if S[s].get("extract_failed_sessions")}
+    if failed:
+        lines += ["", "Sessions whose fact extraction was truncated or refused (raw turns still retrievable): "
+                  + ", ".join(f"{s} {n}" for s, n in failed.items()) + "."]
     types = sorted({t for r in S.values() for t in r["accuracy_by_type"]})
     lines += ["", "## Accuracy by question type (%)", "",
               "| system | " + " | ".join(types) + " | abstention |", "|---" * (len(types) + 2) + "|"]
