@@ -21,7 +21,11 @@ Rules:
 - Cite only ids that appear in the memory. Never invent ids.
 - Use the dates shown to reason about time. "Today" is the question date.
 - If several memories disagree, prefer the most recent one unless the question asks about the past.
-- If the memory does not contain the answer, set abstain to true, give no claims, and say that the information
+- A request for a recommendation, suggestion or advice is not a lookup. Answer it with concrete suggestions
+  tailored to what the memory shows about the user: preferences, interests, past experiences, likes and dislikes,
+  constraints, even from a different trip or topic. Claims state those relevant memories, with citations; the
+  answer explains how the suggestions fit them. Do not abstain because the exact topic is not in memory.
+- For factual questions about the user's own life or past conversations: if the memory does not contain the answer, set abstain to true, give no claims, and say that the information
   was not mentioned (you may say what related information was mentioned)."""
 
 # Field order matters under constrained decoding: the model writes reasoning and evidence before committing to an
