@@ -52,6 +52,8 @@ class LLMResult:
     output_tokens: int
     latency_s: float
     cached: bool
+    cache_read_tokens: int = 0  # prompt-cache reads/writes, included in input_tokens (Anthropic only)
+    cache_write_tokens: int = 0
 
     def json(self) -> dict | list:
         return json.loads(self.text)
@@ -86,7 +88,8 @@ class LLM:
             tiers = self.prices.get(model)
             if tiers is None:  # unknown Claude model in the cache: price it at the dearest configured rate
                 tiers = [max((t for ts in self.prices.values() for t in ts), key=lambda t: t["output"])]
-            total += cost_usd({model: tiers}, model, u["input_tokens"], u["output_tokens"])
+            total += cost_usd({model: tiers}, model, u["input_tokens"], u["output_tokens"],
+                              u.get("cache_read_tokens", 0), u.get("cache_write_tokens", 0))
         return total
 
     def _worst_case_usd(self, req: dict) -> float:
@@ -130,7 +133,8 @@ class LLM:
                 self.inflight[key] = fut
             text, usage = await asyncio.shield(self.inflight[key])
             cached = shared
-        res = LLMResult(text, model, usage["input_tokens"], usage["output_tokens"], usage["latency_s"], cached)
+        res = LLMResult(text, model, usage["input_tokens"], usage["output_tokens"], usage["latency_s"], cached,
+                        usage.get("cache_read_tokens", 0), usage.get("cache_write_tokens", 0))
         if usage.get("stop_reason", "end_turn") not in OK_STOPS:
             raise LLMError(f"{model} stopped with {usage['stop_reason']} (request {usage.get('request_id')})", res)
         return res
@@ -155,7 +159,8 @@ class LLM:
             finally:
                 self.reserved_usd -= reserve
             if guarded:
-                self.spent_usd += cost_usd(self.prices, model, usage["input_tokens"], usage["output_tokens"])
+                self.spent_usd += cost_usd(self.prices, model, usage["input_tokens"], usage["output_tokens"],
+                                           usage.get("cache_read_tokens", 0), usage.get("cache_write_tokens", 0))
         if usage["stop_reason"] in OK_STOPS and expect_json:
             json.loads(text)  # malformed JSON raises here and is not cached, so a rerun retries it
         with self.db:
@@ -166,9 +171,16 @@ class LLM:
     async def _call_anthropic(self, req: dict) -> tuple[str, dict]:
         if self._client is None:
             self._client = anthropic.AsyncAnthropic(max_retries=8)
-        resp = await self._client.messages.create(**req)
+        body = dict(req)
+        if "system" in body:  # cache the fixed system prompt; billing only, so it stays out of the cache key
+            body["system"] = [{"type": "text", "text": body["system"], "cache_control": {"type": "ephemeral"}}]
+        resp = await self._client.messages.create(**body)
         text = next((b.text for b in resp.content if b.type == "text"), "")
-        return text, {"input_tokens": resp.usage.input_tokens, "output_tokens": resp.usage.output_tokens,
+        read = getattr(resp.usage, "cache_read_input_tokens", None) or 0
+        write = getattr(resp.usage, "cache_creation_input_tokens", None) or 0
+        # usage.input_tokens excludes cached tokens; record the full prompt size and the cached parts separately
+        return text, {"input_tokens": resp.usage.input_tokens + read + write, "output_tokens": resp.usage.output_tokens,
+                      "cache_read_tokens": read, "cache_write_tokens": write,
                       "stop_reason": resp.stop_reason, "request_id": resp._request_id}
 
     async def _call_openrouter(self, req: dict) -> tuple[str, dict]:
@@ -219,13 +231,20 @@ def is_paid_anthropic(model: str) -> bool:
     return not model.startswith((OLLAMA_PREFIX, OPENROUTER_PREFIX))
 
 
-def cost_usd(prices: dict, model: str, input_tokens: int, output_tokens: int) -> float:
-    """Price a call using the first tier whose max_input covers the prompt size. Local models are free."""
+CACHE_WRITE_MULT, CACHE_READ_MULT = 1.25, 0.1  # Anthropic 5-minute prompt cache, relative to the input price
+
+
+def cost_usd(prices: dict, model: str, input_tokens: int, output_tokens: int,
+             cache_read: int = 0, cache_write: int = 0) -> float:
+    """Price a call using the first tier whose max_input covers the prompt size. input_tokens is the full prompt;
+    cache_read/cache_write are the parts served from / written to the prompt cache. Local models are free."""
     if model.startswith(OLLAMA_PREFIX):
         return 0.0
     for tier in prices[model]:
         if tier["max_input"] is None or input_tokens <= tier["max_input"]:
-            return (input_tokens * tier["input"] + output_tokens * tier["output"]) / 1e6
+            fresh = input_tokens - cache_read - cache_write
+            billed_in = fresh + cache_write * CACHE_WRITE_MULT + cache_read * CACHE_READ_MULT
+            return (billed_in * tier["input"] + output_tokens * tier["output"]) / 1e6
     raise ValueError(f"no price tier for {model}")
 
 
@@ -239,5 +258,7 @@ def usage(results: list[LLMResult], prices: dict) -> dict:
         "input_tokens": sum(r.input_tokens for r in results),
         "output_tokens": sum(r.output_tokens for r in results),
         "latency_s": sum(r.latency_s for r in results),
-        "cost_usd": sum(cost_usd(prices, r.model, r.input_tokens, r.output_tokens) for r in results),
+        "cost_usd": sum(cost_usd(prices, r.model, r.input_tokens, r.output_tokens, r.cache_read_tokens,
+                                 r.cache_write_tokens) for r in results),
+        "cache_read_tokens": sum(r.cache_read_tokens for r in results),
     }

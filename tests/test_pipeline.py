@@ -33,6 +33,9 @@ def scripted_client():
     """Answers by system prompt: extraction, supersession, answering."""
     def reply(req):
         system, prompt = req.get("system", ""), req["messages"][0]["content"]
+        if isinstance(system, list):  # cacheable system block, as sent to the Anthropic API
+            assert system[0]["cache_control"] == {"type": "ephemeral"}
+            system = system[0]["text"]
         if system == extract.SYSTEM:
             if "Delhi" in prompt:
                 return {"facts": [{"text": "The user lives in Delhi.", "entity": "user", "attribute": "home_city",

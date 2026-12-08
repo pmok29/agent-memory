@@ -166,3 +166,28 @@ def test_budget_guard_refuses_calls_past_cap_and_persists_spend(tmp_path):
     with pytest.raises(BudgetExceeded):
         asyncio.run(llm2.complete("claude-unknown", "c", max_tokens=10))
     assert len(calls) == 1
+
+
+def test_prompt_cache_pricing_and_request(tmp_path):
+    import pytest
+    seen = []
+
+    class FakeMessages:
+        async def create(self, **req):
+            seen.append(req)
+            return SimpleNamespace(stop_reason="end_turn", _request_id="r",
+                                   content=[SimpleNamespace(type="text", text="ok")],
+                                   usage=SimpleNamespace(input_tokens=1000, output_tokens=10,
+                                                         cache_read_input_tokens=8000, cache_creation_input_tokens=0))
+
+    prices = {"claude-x": [{"max_input": None, "input": 1.0, "output": 2.0}]}
+    llm = LLM(tmp_path / "c.sqlite", client=SimpleNamespace(messages=FakeMessages()), prices=prices, budget_usd=1.0)
+    r = asyncio.run(llm.complete("claude-x", "hi", system="SYS", max_tokens=10))
+    assert seen[0]["system"][0]["cache_control"] == {"type": "ephemeral"}
+    assert r.input_tokens == 9000 and r.cache_read_tokens == 8000
+    expected = (1000 + 8000 * 0.1) * 1.0 / 1e6 + 10 * 2.0 / 1e6
+    assert llm.spent_usd == pytest.approx(expected)
+    assert cost_usd(prices, "claude-x", 9000, 10, 0, 8000) == pytest.approx((1000 + 8000 * 1.25 + 20) / 1e6)
+    # cache key ignores cache_control: same request is a local cache hit, and spend survives a restart
+    assert asyncio.run(llm.complete("claude-x", "hi", system="SYS", max_tokens=10)).cached
+    assert LLM(tmp_path / "c.sqlite", prices=prices, budget_usd=1.0).spent_usd == pytest.approx(expected)
