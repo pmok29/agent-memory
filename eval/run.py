@@ -16,6 +16,7 @@ SYSTEMS = {
     "fc": "baselines.full_context",
     "rag": "baselines.rag",
     "ours": "memory.system",
+    "mem0": "baselines.mem0_adapter",
 }
 
 

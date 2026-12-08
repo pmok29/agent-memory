@@ -81,7 +81,9 @@ def compute(run_dir: Path, items: dict[str, dict]) -> dict:
             "abstention_accuracy": mean([int(correct[r["question_id"]]) for r in recs if is_abstention(r["question_id"])]),
             "citation_precision_session": mean(c["precision"] for c in cites),
             "citation_recall_session": mean(c["recall"] for c in cites),
-            "citation_turn_recall": mean(c["turn_recall"] for c in cites),
+            # session-level provenance (Mem0) cannot be scored at turn level
+            "citation_turn_recall": mean(c["turn_recall"] for r, c in zip(answerable, cites)
+                                         if r.get("provenance") != "session"),
             "answers_with_citations": mean([int(bool(r["cited_sessions"])) for r in answerable]),
             "invalid_citation_rate": mean([len(r["invalid_citations"]) / max(1, len(r["invalid_citations"]) + len(r["cited_turns"]))
                                            for r in recs]),

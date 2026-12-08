@@ -10,6 +10,7 @@ DATA := data/raw/longmemeval_s_cleaned.json
 setup:
 	python3 -m venv .venv
 	$(PY) -m pip install -e ".[dev]"
+	$(PY) -m spacy download en_core_web_sm
 
 data: $(DATA)
 $(DATA):
