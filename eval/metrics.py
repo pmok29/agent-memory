@@ -105,5 +105,9 @@ def compute(run_dir: Path, items: dict[str, dict]) -> dict:
                 continue
             common = sorted(set(ref) & set(other))
             out["systems"][name]["mcnemar_vs_ours"] = {
-                "n_paired": len(common), **mcnemar_exact([ref[q] for q in common], [other[q] for q in common])}
+                "n_paired": len(common),
+                # both systems' accuracy on the shared questions: the fair comparison when one ran on a slice
+                "ref_accuracy_paired": mean([int(ref[q]) for q in common]),
+                "other_accuracy_paired": mean([int(other[q]) for q in common]),
+                **mcnemar_exact([ref[q] for q in common], [other[q] for q in common])}
     return out

@@ -33,18 +33,21 @@ def render(m: dict, cfg: dict) -> str:
         "## Accuracy, cost and provenance",
         "",
         "| system | n | accuracy % (95% CI) | McNemar p vs ours | cite P (session) | cite R (session) | turn R "
-        "| tokens/query | $/query | p50 / p95 latency s | ingest tokens/question |",
-        "|---|---|---|---|---|---|---|---|---|---|---|",
+        "| tokens/query | $/query | p50 / p95 latency s | ingest tokens/question | paired acc % this / ours (n) |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for s in names:
         r = S[s]
         lo, hi = r["accuracy_ci95"]
         mc = r.get("mcnemar_vs_ours")
+        paired = (f"{pct(mc['other_accuracy_paired'])} / {pct(mc['ref_accuracy_paired'])} ({mc['n_paired']})"
+                  if mc else "—")
         lines.append(
             f"| {s} | {r['n']} | {pct(r['accuracy'])} ({pct(lo)}–{pct(hi)}) | {num(mc['p_value'], '{:.3f}') if mc else '—'} "
             f"| {pct(r['citation_precision_session'])} | {pct(r['citation_recall_session'])} | {pct(r['citation_turn_recall'])} "
             f"| {num(r['tokens_per_query'])} | {num(r['cost_per_query_usd'], '{:.4f}')} "
-            f"| {num(r['latency_p50_s'], '{:.1f}')} / {num(r['latency_p95_s'], '{:.1f}')} | {num(r['ingest_tokens_per_question'])} |")
+            f"| {num(r['latency_p50_s'], '{:.1f}')} / {num(r['latency_p95_s'], '{:.1f}')} | {num(r['ingest_tokens_per_question'])} "
+            f"| {paired} |")
     failed = {s: S[s]["extract_failed_sessions"] for s in names if S[s].get("extract_failed_sessions")}
     if failed:
         lines += ["", "Sessions whose fact extraction was truncated or refused (raw turns still retrievable): "

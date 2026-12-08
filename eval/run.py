@@ -41,10 +41,25 @@ def make_record(item: dict, system: str, out: dict, prices: dict) -> dict:
     }
 
 
-async def run(cfg: dict, system: str, limit: int | None) -> Path:
+def take_per_type(qids: list[str], items: dict, n: int) -> list[str]:
+    """First n questions of each type, in subset order: a stratified slice for budget-limited runs."""
+    seen: dict[str, int] = {}
+    out = []
+    for q in qids:
+        t = items[q]["question_type"]
+        if seen.get(t, 0) < n:
+            seen[t] = seen.get(t, 0) + 1
+            out.append(q)
+    return out
+
+
+async def run(cfg: dict, system: str, limit: int | None, per_type: int | None = None) -> Path:
     """Output is named after the system, or cfg['name'] for ablation configs."""
     items = load_dataset(cfg, verify=True)
-    qids = load_subset(cfg)[:limit]
+    qids = load_subset(cfg)
+    if per_type:
+        qids = take_per_type(qids, items, per_type)
+    qids = qids[:limit]
     name = cfg.get("name", system)
     out_path = Path("results/raw") / cfg["run_id"] / f"{name}.jsonl"
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -85,8 +100,9 @@ def main() -> None:
     ap.add_argument("--config", required=True)
     ap.add_argument("--system", required=True, choices=sorted(SYSTEMS))
     ap.add_argument("--limit", type=int, help="only the first N subset questions (smoke tests)")
+    ap.add_argument("--per-type", type=int, help="only the first N questions of each type (budget-limited runs)")
     args = ap.parse_args()
-    asyncio.run(run(load_config(args.config), args.system, args.limit))
+    asyncio.run(run(load_config(args.config), args.system, args.limit, args.per_type))
 
 
 if __name__ == "__main__":
