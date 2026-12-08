@@ -26,7 +26,7 @@ class Ctx:
 
     def __init__(self, cfg: dict, llm: LLM | None = None, store=None, embedder=None):
         self.cfg = cfg
-        self.llm = llm or LLM(concurrency=cfg["concurrency"])
+        self.llm = llm or LLM(concurrency=cfg["concurrency"], prices=cfg["prices"], budget_usd=cfg.get("budget_usd"))
         self._store, self._embedder = store, embedder
 
     @property

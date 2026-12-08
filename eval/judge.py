@@ -50,7 +50,7 @@ async def judge_run(cfg: dict) -> Path:
         for r in map(json.loads, p.open()) if (r["system"], r["question_id"]) not in done
     ]
     model = cfg["models"]["judge"]
-    llm = LLM(concurrency=cfg["concurrency"])
+    llm = LLM(concurrency=cfg["concurrency"], prices=cfg["prices"], budget_usd=cfg.get("budget_usd"))
 
     async def one(r: dict) -> dict:
         res = await llm.complete(model, judge_prompt(items[r["question_id"]], r["answer"]), thinking="adaptive", max_tokens=2048)

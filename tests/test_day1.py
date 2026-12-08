@@ -133,3 +133,36 @@ def test_llm_concurrent_identical_calls_share_one_request(tmp_path):
         return await asyncio.gather(llm.complete("m", "x"), llm.complete("m", "x"))
     asyncio.run(both())
     assert len(calls) == 1
+
+
+def test_budget_guard_refuses_calls_past_cap_and_persists_spend(tmp_path):
+    import pytest
+    from memory.llm import BudgetExceeded
+
+    calls = []
+
+    class FakeMessages:
+        async def create(self, **req):
+            calls.append(req)
+            return SimpleNamespace(stop_reason="end_turn", _request_id="r",
+                                   content=[SimpleNamespace(type="text", text="ok")],
+                                   usage=SimpleNamespace(input_tokens=1_000_000, output_tokens=0))
+
+    prices = {"claude-x": [{"max_input": None, "input": 1.0, "output": 1.0}]}
+    path = tmp_path / "c.sqlite"
+    client = SimpleNamespace(messages=FakeMessages())
+    llm = LLM(path, client=client, prices=prices, budget_usd=1.5)
+    asyncio.run(llm.complete("claude-x", "a", max_tokens=10))  # costs $1.00
+    assert llm.spent_usd == pytest.approx(1.0)
+    with pytest.raises(BudgetExceeded):  # worst case ~$1 + max_tokens would cross $1.50
+        asyncio.run(llm.complete("claude-x", "b", max_tokens=600_000))
+    assert len(calls) == 1
+    # cached call is still free and allowed
+    assert asyncio.run(llm.complete("claude-x", "a", max_tokens=10)).cached
+    # a fresh client sees the spend already recorded in the cache
+    llm2 = LLM(path, client=client, prices=prices, budget_usd=1.5)
+    assert llm2.spent_usd == pytest.approx(1.0)
+    # unpriced paid model is refused outright; open models are never guarded
+    with pytest.raises(BudgetExceeded):
+        asyncio.run(llm2.complete("claude-unknown", "c", max_tokens=10))
+    assert len(calls) == 1

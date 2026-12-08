@@ -23,6 +23,10 @@ OLLAMA_PREFIX = "ollama/"  # e.g. "ollama/qwen3:4b" routes to a local Ollama ser
 OLLAMA_NUM_CTX = 12288  # fits a 4B model's KV cache in 8 GB RAM
 
 
+class BudgetExceeded(RuntimeError):
+    """A paid Anthropic call was refused because it could push total spend past the configured budget."""
+
+
 class LLMError(RuntimeError):
     """A response that stopped abnormally (truncated, refused). .result keeps its usage so it is still costed."""
 
@@ -54,16 +58,43 @@ class LLMResult:
 
 
 class LLM:
-    def __init__(self, cache_path: Path = DEFAULT_CACHE, concurrency: int = 6, client=None):
+    def __init__(self, cache_path: Path = DEFAULT_CACHE, concurrency: int = 6, client=None,
+                 prices: dict | None = None, budget_usd: float | None = None):
         self.db = connect(cache_path)
         self.db.execute(
             "CREATE TABLE IF NOT EXISTS llm_cache (key TEXT PRIMARY KEY, request TEXT, response TEXT, usage_json TEXT)"
         )
+        # Hard cap on Anthropic spend across all runs. Every paid call is in the cache table, so total spend is
+        # recomputed from it at startup. Before each call we reserve a worst-case cost (generous prompt-token
+        # estimate + full max_tokens); a call that could cross the budget raises BudgetExceeded instead of running.
+        self.prices, self.budget_usd = prices or {}, budget_usd
+        self.spent_usd = self._anthropic_spend() if budget_usd is not None else 0.0
+        self.reserved_usd = 0.0
         self._client = client  # Anthropic client, built on first Claude call (local-only runs need no key)
         self._ollama = None
         self._openrouter = None
         self.sem = asyncio.Semaphore(concurrency)
         self.inflight: dict[str, asyncio.Future] = {}
+
+    def _anthropic_spend(self) -> float:
+        total = 0.0
+        for req, usage in self.db.execute("SELECT request, usage_json FROM llm_cache"):
+            model = json.loads(req)["model"]
+            if not is_paid_anthropic(model):
+                continue
+            u = json.loads(usage)
+            tiers = self.prices.get(model)
+            if tiers is None:  # unknown Claude model in the cache: price it at the dearest configured rate
+                tiers = [max((t for ts in self.prices.values() for t in ts), key=lambda t: t["output"])]
+            total += cost_usd({model: tiers}, model, u["input_tokens"], u["output_tokens"])
+        return total
+
+    def _worst_case_usd(self, req: dict) -> float:
+        est_input = len(json.dumps(req)) // 3 + 100  # ~3 chars/token over-estimates English prompts
+        tiers = self.prices.get(req["model"])
+        if tiers is None:
+            raise BudgetExceeded(f"no price configured for {req['model']}; refusing to make an uncosted paid call")
+        return cost_usd({req["model"]: tiers}, req["model"], est_input, req["max_tokens"])
 
     async def complete(
         self,
@@ -108,10 +139,23 @@ class LLM:
         model = req["model"]
         backend = (self._call_ollama if model.startswith(OLLAMA_PREFIX)
                    else self._call_openrouter if model.startswith(OPENROUTER_PREFIX) else self._call_anthropic)
+        guarded = self.budget_usd is not None and is_paid_anthropic(model)
         async with self.sem:
-            t0 = time.perf_counter()
-            text, usage = await backend(req)
-            usage["latency_s"] = time.perf_counter() - t0
+            reserve = 0.0
+            if guarded:
+                reserve = self._worst_case_usd(req)
+                if self.spent_usd + self.reserved_usd + reserve > self.budget_usd:
+                    raise BudgetExceeded(f"budget ${self.budget_usd:.2f}: spent ${self.spent_usd:.4f}, "
+                                         f"in flight ${self.reserved_usd:.4f}, this call up to ${reserve:.4f}")
+                self.reserved_usd += reserve
+            try:
+                t0 = time.perf_counter()
+                text, usage = await backend(req)
+                usage["latency_s"] = time.perf_counter() - t0
+            finally:
+                self.reserved_usd -= reserve
+            if guarded:
+                self.spent_usd += cost_usd(self.prices, model, usage["input_tokens"], usage["output_tokens"])
         if usage["stop_reason"] in OK_STOPS and expect_json:
             json.loads(text)  # malformed JSON raises here and is not cached, so a rerun retries it
         with self.db:
@@ -169,6 +213,10 @@ class LLM:
             stop = "context_overflow"
         return resp.message.content, {"input_tokens": resp.prompt_eval_count, "output_tokens": resp.eval_count,
                                       "stop_reason": stop, "request_id": None}
+
+
+def is_paid_anthropic(model: str) -> bool:
+    return not model.startswith((OLLAMA_PREFIX, OPENROUTER_PREFIX))
 
 
 def cost_usd(prices: dict, model: str, input_tokens: int, output_tokens: int) -> float:
