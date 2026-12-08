@@ -57,6 +57,63 @@
     "p_value": 1.0
    }
   },
+  "mem0": {
+   "n": 12,
+   "accuracy": 0.9166666666666666,
+   "accuracy_ci95": [
+    0.75,
+    1.0
+   ],
+   "accuracy_by_type": {
+    "knowledge-update": {
+     "accuracy": 1.0,
+     "n": 2
+    },
+    "multi-session": {
+     "accuracy": 1.0,
+     "n": 2
+    },
+    "single-session-assistant": {
+     "accuracy": 0.5,
+     "n": 2
+    },
+    "single-session-preference": {
+     "accuracy": 1.0,
+     "n": 2
+    },
+    "single-session-user": {
+     "accuracy": 1.0,
+     "n": 2
+    },
+    "temporal-reasoning": {
+     "accuracy": 1.0,
+     "n": 2
+    }
+   },
+   "abstention_accuracy": 1.0,
+   "citation_precision_session": 0.8125,
+   "citation_recall_session": 0.8888888888888888,
+   "citation_turn_recall": NaN,
+   "answers_with_citations": 0.8888888888888888,
+   "invalid_citation_rate": 0.0,
+   "unsupported_claim_rate": null,
+   "tokens_per_query": 3906.0,
+   "input_tokens_per_query": 3576.5,
+   "latency_p50_s": 2.467055270972196,
+   "latency_p95_s": 4.092942293913802,
+   "cost_per_query_usd": 0.0005224,
+   "ingest_tokens_per_question": 857096.6666666666,
+   "ingest_cost_per_question_usd": 0.094543,
+   "extract_failed_sessions": 0,
+   "mcnemar_vs_ours": {
+    "n_paired": 12,
+    "ref_accuracy_paired": 1.0,
+    "other_accuracy_paired": 0.9166666666666666,
+    "only_ref_correct": 1,
+    "only_other_correct": 0,
+    "p_value": 1.0
+   }
+  },
   "ours": {
    "n": 30,
    "accuracy": 0.9333333333333333,

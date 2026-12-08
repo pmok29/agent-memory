@@ -70,3 +70,15 @@
 {"system": "fc", "question_id": "7405e8b1", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
 {"system": "fc", "question_id": "91b15a6e", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
 {"system": "fc", "question_id": "0edc2aef", "judge_model": "claude-sonnet-5-5", "raw": "The response recalls and uses the user's preferences: a rooftop pool or a hot tub on a balcony, with a city or ocean view. These match the rubric. It also mentions other details such as packing light and dietary restrictions, which may come from memory. It doesn't name specific hotels, but the rubric only asks that the response use the user's personal information correctly, and this one does.\n\nYes", "correct": true}
+{"system": "mem0", "question_id": "3b6f954b", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "mem0", "question_id": "01493427", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "mem0", "question_id": "7161e7e2", "judge_model": "claude-sonnet-5-5", "raw": "no", "correct": false}
+{"system": "mem0", "question_id": "561fabcd", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "mem0", "question_id": "0edc2aef", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "mem0", "question_id": "2133c1b5_abs", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "mem0", "question_id": "91b15a6e", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "mem0", "question_id": "0bb5a684", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "mem0", "question_id": "gpt4_70e84552_abs", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "mem0", "question_id": "06878be2", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "mem0", "question_id": "0862e8bf_abs", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "mem0", "question_id": "7405e8b1", "judge_model": "claude-sonnet-5-5", "raw": "No. The correct answer is \"Yes,\" but the model response says it cannot confirm whether the HelloFresh discount was higher, so it does not give that answer.", "correct": true}
