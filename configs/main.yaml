@@ -40,8 +40,8 @@ ours:                   # ablation switches
 concurrency: 6
 
 # Hard cap on total Anthropic spend across every run (recomputed from the LLM cache). Calls that could cross
-# it raise BudgetExceeded instead of running. Account credit is $5; keep headroom.
-budget_usd: 4.50
+# it raise BudgetExceeded instead of running. Set to the full $5 account credit.
+budget_usd: 5.00
 
 # USD per 1M tokens, Anthropic first-party prices as of 2026-11-03.
 # Haiku 5.5 charges a higher rate once the prompt exceeds 100K tokens.
