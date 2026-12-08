@@ -1,0 +1,72 @@
+{"system": "ours", "question_id": "gpt4_76048e76", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "ours", "question_id": "7161e7e2", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "rag", "question_id": "eeda8a6d", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "fc", "question_id": "561fabcd", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "rag", "question_id": "0bb5a684", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "rag", "question_id": "6ade9755", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "ours", "question_id": "0edc2aef", "judge_model": "claude-sonnet-5-5", "raw": "no", "correct": false}
+{"system": "rag", "question_id": "3b6f954b", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "fc", "question_id": "3b6f954b", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "ours", "question_id": "3b6f954b", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "ours", "question_id": "gpt4_70e84552_abs", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "rag", "question_id": "0862e8bf_abs", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "fc", "question_id": "0862e8bf_abs", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "ours", "question_id": "06878be2", "judge_model": "claude-sonnet-5-5", "raw": "The response recalls specific personal details: a Sony A7R IV, a Godox V1 flash, and a Gitzo tripod the user is considering. It suggests accessories that fit this setup, such as a flash case, a camera bag for Sony cameras, and an external battery pack. These are high-quality items and are compatible with Sony. The rubric asks only that the response use the user's personal information correctly, and it appears to do so.\n\nThe Godox V1 is a flash that comes in a Sony-compatible version, so recommending it is consistent with the rubric. I can't verify the details against the conversation history, but they look plausible and consistent with a Sony user.\n\n**Yes**", "correct": true}
+{"system": "rag", "question_id": "91b15a6e", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "ours", "question_id": "dccbc061", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "ours", "question_id": "86f00804", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "fc", "question_id": "0edc2aef", "judge_model": "claude-sonnet-5-5", "raw": "No", "correct": false}
+{"system": "rag", "question_id": "86f00804", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "ours", "question_id": "0bb5a684", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "fc", "question_id": "0bb5a684", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "ours", "question_id": "eeda8a6d_abs", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "rag", "question_id": "c7dc5443", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "rag", "question_id": "06878be2", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "rag", "question_id": "dccbc061", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "ours", "question_id": "eeda8a6d", "judge_model": "claude-sonnet-5-5", "raw": "no", "correct": false}
+{"system": "rag", "question_id": "7161e7e2", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "ours", "question_id": "9bbe84a2", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "rag", "question_id": "9bbe84a2", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "rag", "question_id": "561fabcd", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "ours", "question_id": "c7dc5443", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "fc", "question_id": "7161e7e2", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "rag", "question_id": "778164c6", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "ours", "question_id": "561fabcd", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "rag", "question_id": "gpt4_70e84552_abs", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "fc", "question_id": "7405e8b1", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "rag", "question_id": "a40e080f", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "rag", "question_id": "ef66a6e5", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "ours", "question_id": "505af2f5", "judge_model": "claude-sonnet-5-5", "raw": "The response uses the user's existing recipe (almond milk, vanilla extract, honey) and their goals of cutting sugar and saving money. It suggests variations on that recipe, such as swapping the honey and adding spices or extracts. Yacon syrup, cashew milk, and hazelnut extract are somewhat pricey, but most of the suggestions fit the user's goals. It also recommends no commercial creamers.\n\nyes", "correct": true}
+{"system": "fc", "question_id": "gpt4_70e84552_abs", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "ours", "question_id": "1d4e3b97", "judge_model": "claude-sonnet-5-5", "raw": "The response recalls the chain and cassette replacement, which is a key detail in the rubric, and connects it to improved performance. It does not mention the Garmin bike computer, but the rubric says the response doesn't need to cover every point. It also says the memory doesn't mention the Sunday group rides, which is a slightly awkward framing but not wrong. Overall it uses the user's personal information correctly.\n\nYes", "correct": true}
+{"system": "rag", "question_id": "505af2f5", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "ours", "question_id": "2133c1b5_abs", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "ours", "question_id": "gpt4_f49edff3", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "fc", "question_id": "2133c1b5_abs", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "rag", "question_id": "75832dbd", "judge_model": "claude-sonnet-5-5", "raw": "no", "correct": false}
+{"system": "rag", "question_id": "1d4e3b97", "judge_model": "claude-sonnet-5-5", "raw": "The response recalls the chain and cassette replacement, which is a key detail in the rubric, and links it to the improvement in performance. It does not mention the Garmin bike computer, but the rubric says the response doesn't have to reflect every point. It also says it can't speak to the Sunday group rides specifically, which is a slight hedge, but it still uses the personal information correctly.\n\nYes", "correct": true}
+{"system": "ours", "question_id": "fca762bc", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "rag", "question_id": "0edc2aef", "judge_model": "claude-sonnet-5-5", "raw": "no", "correct": false}
+{"system": "rag", "question_id": "gpt4_f49edff3", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "ours", "question_id": "5a4f22c0", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "rag", "question_id": "7405e8b1", "judge_model": "claude-sonnet-5-5", "raw": "no", "correct": false}
+{"system": "fc", "question_id": "01493427", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "ours", "question_id": "7405e8b1", "judge_model": "claude-sonnet-5-5", "raw": "No. The response doesn't confirm the correct answer, \"Yes.\" It says it can't confirm the comparison and gives only partial information.", "correct": true}
+{"system": "ours", "question_id": "0862e8bf_abs", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "rag", "question_id": "gpt4_76048e76", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "ours", "question_id": "778164c6", "judge_model": "claude-sonnet-5-5", "raw": "The response mentions Grilled Snapper with Mango Salsa as the only fruit-topped snapper dish, but it first says no Jamaican snapper dish with fruit was recommended, and then names Escovitch Fish as the Jamaican dish. It does not commit to the correct answer as the recommendation. It does identify the dish, but it hedges and partly disclaims it. Judged strictly, the response doesn't affirm the correct answer as the one the user asked about, though it does contain it.\n\nThe question asks for the dish name, and the response names Grilled Snapper with Mango Salsa as the fruit-topped snapper dish, which matches the intended answer. It does say that it was listed as generally Caribbean, not specifically Jamaican. That is a mild contradiction of the question's premise, but it still points to the right dish as the one that fits.\n\nI lean toward yes.\n\nyes", "correct": true}
+{"system": "rag", "question_id": "fca762bc", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "rag", "question_id": "eeda8a6d_abs", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "ours", "question_id": "a40e080f", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "ours", "question_id": "ef66a6e5", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "ours", "question_id": "gpt4_7a0daae1", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "rag", "question_id": "2133c1b5_abs", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "fc", "question_id": "91b15a6e", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "fc", "question_id": "06878be2", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "rag", "question_id": "gpt4_7a0daae1", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "ours", "question_id": "91b15a6e", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "ours", "question_id": "01493427", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "rag", "question_id": "5a4f22c0", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "ours", "question_id": "6ade9755", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "rag", "question_id": "01493427", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "ours", "question_id": "75832dbd", "judge_model": "claude-sonnet-5-5", "raw": "The rubric says the user wants suggestions on AI in healthcare, particularly deep learning for medical image analysis, and not general AI topics.\n\nThe response does bring up the user's interest in deep learning for medical image analysis and explainable AI, and it suggests looking at recent work on interpreting deep learning models in medical imaging. That part uses the personal information correctly. However, most of the response recommends general AI conferences (NeurIPS, CVPR, ICML, ICLR, ICCV) and mentions multi-agent and multimodal reinforcement learning, which are general AI topics the rubric says the user is not interested in. Those details may come from the user's actual memory (publishing venues), but they are not healthcare-focused. The response also offers no specific healthcare-focused conferences such as MICCAI.\n\nThe response does recall and use the user's medical imaging interest, and the rubric says it only needs to recall and use personal information correctly. Even so, the main recommendations are general AI conferences, which conflicts with the rubric's statement that the user would not be interested in those.\n\nThe response is mixed. It includes the relevant interest but leads with the general venues. I lean toward no, since the main recommendations are general AI.\n\n**No**", "correct": false}

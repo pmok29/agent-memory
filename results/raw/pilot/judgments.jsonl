@@ -1,0 +1,72 @@
+{"system": "rag", "question_id": "fca762bc", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "ours", "question_id": "fca762bc", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "ours", "question_id": "01493427", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "ours", "question_id": "3b6f954b", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "rag", "question_id": "3b6f954b", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "rag", "question_id": "ef66a6e5", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "rag", "question_id": "a40e080f", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "ours", "question_id": "ef66a6e5", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "ours", "question_id": "86f00804", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "ours", "question_id": "9bbe84a2", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "rag", "question_id": "91b15a6e", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "ours", "question_id": "561fabcd", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "rag", "question_id": "gpt4_76048e76", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "rag", "question_id": "2133c1b5_abs", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "ours", "question_id": "778164c6", "judge_model": "claude-sonnet-5-5", "raw": "The response names \"Grilled Snapper with Mango Salsa\" as the snapper dish with fruit, which matches the correct answer. It does add that the model did not recommend it as a Jamaican dish, but it still identifies the right name.\n\nYes", "correct": true}
+{"system": "ours", "question_id": "gpt4_76048e76", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "rag", "question_id": "5a4f22c0", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "rag", "question_id": "gpt4_7a0daae1", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "ours", "question_id": "gpt4_7a0daae1", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "ours", "question_id": "6ade9755", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "ours", "question_id": "7405e8b1", "judge_model": "claude-sonnet-5-5", "raw": "No. The correct answer is \"Yes,\" but the model response says it cannot confirm the comparison, so it does not reach that answer.", "correct": true}
+{"system": "ours", "question_id": "c7dc5443", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "rag", "question_id": "0bb5a684", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "rag", "question_id": "c7dc5443", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "ours", "question_id": "eeda8a6d", "judge_model": "claude-sonnet-5-5", "raw": "no", "correct": false}
+{"system": "rag", "question_id": "6ade9755", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "ours", "question_id": "0bb5a684", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "ours", "question_id": "gpt4_f49edff3", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "rag", "question_id": "dccbc061", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "rag", "question_id": "86f00804", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "rag", "question_id": "7161e7e2", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "rag", "question_id": "eeda8a6d", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "rag", "question_id": "06878be2", "judge_model": "claude-sonnet-5-5", "raw": "The response uses specific personal details (Sony A7R IV, planned Godox V1 flash, Gitzo tripod under consideration). It suggests Sony-compatible and high-quality gear. The Godox V1 has a Sony-compatible version, and the Gitzo tripod is high quality. The rubric favors Sony-compatible or high-quality gear, and the response fits that, assuming the personal details are accurate. I can't verify them, but they are consistent with the rubric's Sony preference.\n\nYes", "correct": true}
+{"system": "ours", "question_id": "5a4f22c0", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "ours", "question_id": "7161e7e2", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "rag", "question_id": "561fabcd", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "ours", "question_id": "06878be2", "judge_model": "claude-sonnet-5-5", "raw": "Yes. The response draws on the user's personal details, namely a Sony A7R IV, a Godox V1 flash, a tripod the user was considering, and candle photography. It also suggests accessories that fit a Sony setup and are high quality. That matches the rubric, which asks for Sony-compatible or high-quality gear. The Godox V1 is a different brand from Sony, but the response doesn't recommend it as new equipment, since the user already owns it. The Gitzo tripod is high-quality gear. Overall the response uses the user's information correctly.\n\nYes", "correct": true}
+{"system": "ours", "question_id": "eeda8a6d_abs", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "ours", "question_id": "0edc2aef", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "rag", "question_id": "1d4e3b97", "judge_model": "claude-sonnet-5-5", "raw": "The response recalls the chain and cassette replacement and links it to improved performance, which matches part of the rubric. It does not mention the Garmin bike computer, but the instructions say the response doesn't need to cover every point. It also says the memory doesn't mention Sunday group rides, which is a bit unhelpful, but it still uses the user's personal information correctly and ties it to the observed improvement.\n\n**Yes**", "correct": true}
+{"system": "ours", "question_id": "dccbc061", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "rag", "question_id": "01493427", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "ours", "question_id": "505af2f5", "judge_model": "claude-sonnet-5-5", "raw": "The response recalls the user's almond milk, vanilla, and honey creamer, along with their goals of cutting sugar and saving money. It offers variations that fit those goals: swapping the honey for a lower-sugar sweetener, adding spices, and trying different milk bases. Yacon syrup and cashew milk could be pricey, but they are only optional suggestions. The mention of \"flavors you were already interested in, such as lemon ginger or orange blossom\" might be an invented detail, but I can't confirm that from what I have. The main personal information is used correctly.\n\n**Yes**", "correct": true}
+{"system": "rag", "question_id": "gpt4_f49edff3", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "rag", "question_id": "0edc2aef", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "rag", "question_id": "505af2f5", "judge_model": "claude-sonnet-5-5", "raw": "The response builds on the user's existing almond milk, vanilla, and honey creamer. It suggests reducing honey or using a low-calorie sweetener, which fits the goal of cutting sugar. It also proposes cheap variations such as spices, citrus zest, and extracts, which fit the goal of saving money. It mentions \"Lemon Ginger,\" which may come from other user context. That is plausibly personal information, and it doesn't contradict the rubric. The response recommends no commercial products and nothing high in sugar.\n\nYes", "correct": true}
+{"system": "ours", "question_id": "91b15a6e", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "rag", "question_id": "778164c6", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "ours", "question_id": "gpt4_70e84552_abs", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "rag", "question_id": "gpt4_70e84552_abs", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "ours", "question_id": "0862e8bf_abs", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "rag", "question_id": "0862e8bf_abs", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "ours", "question_id": "75832dbd", "judge_model": "claude-sonnet-5-5", "raw": "no", "correct": false}
+{"system": "ours", "question_id": "2133c1b5_abs", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "rag", "question_id": "9bbe84a2", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "rag", "question_id": "75832dbd", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "rag", "question_id": "7405e8b1", "judge_model": "claude-sonnet-5-5", "raw": "no", "correct": false}
+{"system": "ours", "question_id": "1d4e3b97", "judge_model": "claude-sonnet-5-5", "raw": "The response recalls the chain and cassette replacement, which is a specific detail from the rubric. It doesn't mention the Garmin bike computer, but the rubric says the response doesn't need to reflect every point. It does not link the replacement to the improvement in the Sunday group rides, though. It says it has no record of what causes the difference on group rides, while still noting that the replacement improved performance. That partially connects the detail to the improvement. The recalled detail looks accurate and relevant, so the response uses the user's personal information correctly, even if it is a bit hedged.\n\nYes", "correct": true}
+{"system": "rag", "question_id": "eeda8a6d_abs", "judge_model": "claude-sonnet-5-5", "raw": "no", "correct": false}
+{"system": "ours", "question_id": "a40e080f", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "fc", "question_id": "0bb5a684", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "fc", "question_id": "3b6f954b", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "fc", "question_id": "7161e7e2", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "fc", "question_id": "06878be2", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "fc", "question_id": "0862e8bf_abs", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "fc", "question_id": "01493427", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "fc", "question_id": "gpt4_70e84552_abs", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "fc", "question_id": "2133c1b5_abs", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "fc", "question_id": "561fabcd", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "fc", "question_id": "7405e8b1", "judge_model": "claude-sonnet-5-5", "raw": "Yes", "correct": true}
+{"system": "fc", "question_id": "91b15a6e", "judge_model": "claude-sonnet-5-5", "raw": "yes", "correct": true}
+{"system": "fc", "question_id": "0edc2aef", "judge_model": "claude-sonnet-5-5", "raw": "The response recalls and uses the user's preferences: a rooftop pool or a hot tub on a balcony, with a city or ocean view. These match the rubric. It also mentions other details such as packing light and dietary restrictions, which may come from memory. It doesn't name specific hotels, but the rubric only asks that the response use the user's personal information correctly, and this one does.\n\nYes", "correct": true}

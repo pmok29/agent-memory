@@ -1,0 +1,168 @@
+{
+ "systems": {
+  "fc": {
+   "n": 12,
+   "accuracy": 1.0,
+   "accuracy_ci95": [
+    1.0,
+    1.0
+   ],
+   "accuracy_by_type": {
+    "knowledge-update": {
+     "accuracy": 1.0,
+     "n": 2
+    },
+    "multi-session": {
+     "accuracy": 1.0,
+     "n": 2
+    },
+    "single-session-assistant": {
+     "accuracy": 1.0,
+     "n": 2
+    },
+    "single-session-preference": {
+     "accuracy": 1.0,
+     "n": 2
+    },
+    "single-session-user": {
+     "accuracy": 1.0,
+     "n": 2
+    },
+    "temporal-reasoning": {
+     "accuracy": 1.0,
+     "n": 2
+    }
+   },
+   "abstention_accuracy": 1.0,
+   "citation_precision_session": 0.9444444444444444,
+   "citation_recall_session": 1.0,
+   "citation_turn_recall": 0.9444444444444444,
+   "answers_with_citations": 1.0,
+   "invalid_citation_rate": 0.0,
+   "unsupported_claim_rate": null,
+   "tokens_per_query": 172645.58333333334,
+   "input_tokens_per_query": 172256.08333333334,
+   "latency_p50_s": 3.8290551875252277,
+   "latency_p95_s": 5.398750416265102,
+   "cost_per_query_usd": 0.08710179166666666,
+   "ingest_tokens_per_question": null,
+   "ingest_cost_per_question_usd": null,
+   "extract_failed_sessions": 0,
+   "mcnemar_vs_ours": {
+    "n_paired": 12,
+    "ref_accuracy_paired": 1.0,
+    "other_accuracy_paired": 1.0,
+    "only_ref_correct": 0,
+    "only_other_correct": 0,
+    "p_value": 1.0
+   }
+  },
+  "ours": {
+   "n": 30,
+   "accuracy": 0.9333333333333333,
+   "accuracy_ci95": [
+    0.8333333333333334,
+    1.0
+   ],
+   "accuracy_by_type": {
+    "knowledge-update": {
+     "accuracy": 1.0,
+     "n": 5
+    },
+    "multi-session": {
+     "accuracy": 0.8,
+     "n": 5
+    },
+    "single-session-assistant": {
+     "accuracy": 1.0,
+     "n": 5
+    },
+    "single-session-preference": {
+     "accuracy": 0.8,
+     "n": 5
+    },
+    "single-session-user": {
+     "accuracy": 1.0,
+     "n": 5
+    },
+    "temporal-reasoning": {
+     "accuracy": 1.0,
+     "n": 5
+    }
+   },
+   "abstention_accuracy": 1.0,
+   "citation_precision_session": 0.9423076923076923,
+   "citation_recall_session": 0.9615384615384616,
+   "citation_turn_recall": 0.8525641025641026,
+   "answers_with_citations": 1.0,
+   "invalid_citation_rate": 0.0,
+   "unsupported_claim_rate": 0.0,
+   "tokens_per_query": 5566.5,
+   "input_tokens_per_query": 5200.866666666667,
+   "latency_p50_s": 2.379137853975408,
+   "latency_p95_s": 3.8604511355340945,
+   "cost_per_query_usd": 0.0007029033333333333,
+   "ingest_tokens_per_question": 267917.6666666667,
+   "ingest_cost_per_question_usd": 0.0429257,
+   "extract_failed_sessions": 0
+  },
+  "rag": {
+   "n": 30,
+   "accuracy": 0.9333333333333333,
+   "accuracy_ci95": [
+    0.8333333333333334,
+    1.0
+   ],
+   "accuracy_by_type": {
+    "knowledge-update": {
+     "accuracy": 1.0,
+     "n": 5
+    },
+    "multi-session": {
+     "accuracy": 0.6,
+     "n": 5
+    },
+    "single-session-assistant": {
+     "accuracy": 1.0,
+     "n": 5
+    },
+    "single-session-preference": {
+     "accuracy": 1.0,
+     "n": 5
+    },
+    "single-session-user": {
+     "accuracy": 1.0,
+     "n": 5
+    },
+    "temporal-reasoning": {
+     "accuracy": 1.0,
+     "n": 5
+    }
+   },
+   "abstention_accuracy": 0.75,
+   "citation_precision_session": 0.9807692307692307,
+   "citation_recall_session": 0.9615384615384616,
+   "citation_turn_recall": 0.8333333333333334,
+   "answers_with_citations": 1.0,
+   "invalid_citation_rate": 0.0,
+   "unsupported_claim_rate": null,
+   "tokens_per_query": 5457.5,
+   "input_tokens_per_query": 5104.1,
+   "latency_p50_s": 2.6765283540589735,
+   "latency_p95_s": 3.9133058645355034,
+   "cost_per_query_usd": 0.00068711,
+   "ingest_tokens_per_question": null,
+   "ingest_cost_per_question_usd": null,
+   "extract_failed_sessions": 0,
+   "mcnemar_vs_ours": {
+    "n_paired": 30,
+    "ref_accuracy_paired": 0.9333333333333333,
+    "other_accuracy_paired": 0.9333333333333333,
+    "only_ref_correct": 2,
+    "only_other_correct": 2,
+    "p_value": 1.0
+   }
+  }
+ },
+ "n_questions": {}
+}
