@@ -128,11 +128,24 @@ Fixing the bug didn't move accuracy: two questions flipped, one each way. The ot
 
 ## Judge validation
 
-LLM judges are known to accept wrong answers; an audit of LoCoMo found error rates up to 63%. So the judge was checked against hand labels.
+LLM judges are known to accept wrong answers; an audit of LoCoMo found error rates up to 63%. So the judge's verdicts were checked against a second, independent grader.
 
-`make audit-export` drew 50 answers from the four headline systems in the first main run: 25 the judge marked correct and 25 it marked incorrect, spread across question types and systems. It wrote them to a sheet with the judge's verdicts hidden. They were labelled by hand. `make audit-score` reports agreement for each verdict separately, then reweights to the real mix of verdicts (425 correct to 85 incorrect) to give overall agreement and Cohen's kappa.
+`make audit-export` drew 50 answers from the four headline systems in the first main run: 25 the judge marked correct and 25 it marked incorrect, spread across question types and systems. It wrote them to a sheet with the judge's verdicts hidden. `make audit-score` reports agreement for each verdict separately, then reweights to the real mix of verdicts (425 correct to 85 incorrect) to give overall agreement and Cohen's kappa.
 
-**Result:** _pending hand labels._
+**Who labelled them:** Claude Opus 5.5, reading each question, gold answer or rubric, grading rule and response, without the judge's verdict. The answer key was opened only after all 50 labels were written. This is a second-model check, not a human one. The labels, with notes on the three borderline rows, are in `results/main/judge_audit/sheet.csv`. Anyone can relabel the sheet and rerun `make audit-score`.
+
+**Result:**
+
+| Judge verdict | Second grader agrees |
+|---|---|
+| Correct | 25 / 25 |
+| Incorrect | 19 / 25 |
+| Overall, reweighted to the real verdict mix | **96.0%**, Cohen's kappa **0.84** |
+
+- **The judge never passed a wrong answer** in this sample. That is the failure LLM judges are usually criticised for.
+- **It is strict instead.** Six answers it failed look correct. Five are preference questions, where the rubric asks for a response that "recalls and utilizes the user's personal information" and the judge wanted closer coverage of specific rubric points. The sixth (row 22) gives exactly the expected 21 days.
+- **What this means for the results.** About 4% of all verdicts are estimated to be false negatives, so every system's accuracy is probably understated by a few points. Preference accuracy is the most affected. The disagreements are spread across systems (OURS 2, RAG 2, Mem0 1, FC 1), so there's no sign the strictness favours one system, though 50 rows can't rule it out.
+- **Borderline calls.** Row 20 leads with an 8:00 "desired" wake-up time and gives the expected 7:30 only as a detail; row 39 names Trader Joe's while saying the brand isn't stated. Both were labelled incorrect, agreeing with the judge.
 
 Already known from the pilot: the judge marked a correct RAG abstention as wrong (`eeda8a6d_abs`).
 
@@ -175,5 +188,5 @@ Every LLM call is cached locally by request hash, so a rerun on the same machine
 - **Sample size.** 150 questions, 25 per type. Per-type numbers move 4 points per question.
 - **One reader model.** A stronger answer model might use facts better, or need them less.
 - **Mem0 setup.** This is the open-source release with this repo's model and embedder, not Mem0's platform or their published configuration. Their reported numbers aren't comparable.
-- **Judge.** Pending the hand check above. Every system is judged by the same judge with the same prompts, so a judge bias affects all of them, though not necessarily equally.
+- **Judge.** Checked against a second model on 50 answers (96% agreement, kappa 0.84), not against human labels. It leans strict, mostly on preference questions. Every system is judged by the same judge with the same prompts, so a judge bias affects all of them, though not necessarily equally.
 - **Decisions after seeing results.** The supersession fix came after the main run. It is reported as a bug fix, with both runs kept, and it didn't change the headline number.

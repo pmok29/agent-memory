@@ -1,0 +1,68 @@
+{
+ "labelled": 50,
+ "by_judge_verdict": {
+  "judged_correct": {
+   "n": 25,
+   "human_agrees": 25,
+   "agreement": 1.0
+  },
+  "judged_incorrect": {
+   "n": 25,
+   "human_agrees": 19,
+   "agreement": 0.76
+  }
+ },
+ "overall_agreement_reweighted": 0.96,
+ "cohen_kappa_reweighted": 0.8407079646017698,
+ "judge_false_positive_rate_est": 0.0,
+ "judge_false_negative_rate_est": 0.03999999999999999,
+ "raw_counts": {
+  "judge_y_human_y": 25,
+  "judge_n_human_n": 19,
+  "judge_n_human_y": 6
+ },
+ "disagreements": [
+  {
+   "row": 7,
+   "system": "rag",
+   "question_id": "38146c39",
+   "judge_correct": false,
+   "human_correct": true
+  },
+  {
+   "row": 13,
+   "system": "mem0",
+   "question_id": "a89d7624",
+   "judge_correct": false,
+   "human_correct": true
+  },
+  {
+   "row": 14,
+   "system": "rag",
+   "question_id": "1a1907b4",
+   "judge_correct": false,
+   "human_correct": true
+  },
+  {
+   "row": 22,
+   "system": "ours",
+   "question_id": "9a707b81",
+   "judge_correct": false,
+   "human_correct": true
+  },
+  {
+   "row": 27,
+   "system": "ours",
+   "question_id": "54026fce",
+   "judge_correct": false,
+   "human_correct": true
+  },
+  {
+   "row": 34,
+   "system": "fc",
+   "question_id": "35a27287",
+   "judge_correct": false,
+   "human_correct": true
+  }
+ ]
+}

@@ -35,7 +35,7 @@ The repo's value is the controlled comparison, not a leaderboard number. The hea
   - updates are rarely detected at all
 - **A supersession bug was found after the run.** The parser dropped 63% of detected updates. It's fixed, and both runs are kept. Fixing it changed nothing (80.7% before and after); see [EVAL.md](EVAL.md#the-supersession-bug).
 
-**Judge check:** 50 answers were labelled by hand, blind to the judge's verdicts: 25 the judge passed and 25 it failed. Agreement: _pending, see [EVAL.md](EVAL.md#judge-validation)_.
+**Judge check:** a second grader (Claude Opus 5.5), blind to the verdicts, relabelled 50 answers: 25 the judge passed and 25 it failed. It agreed with all 25 passes and 19 of 25 fails, which is **96% agreement (kappa 0.84)** once reweighted to the real 5:1 mix. The judge never passed a wrong answer. It leans strict, mostly on preference questions, so accuracies are, if anything, understated. Details are in [EVAL.md](EVAL.md#judge-validation).
 
 Full tables, per-type accuracy and ablations are in [results/main-v2/report.md](results/main-v2/report.md). Method and caveats are in [EVAL.md](EVAL.md), and the architecture is in [DESIGN.md](DESIGN.md).
 
