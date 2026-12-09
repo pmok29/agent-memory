@@ -35,3 +35,16 @@ def test_compute_and_render(tmp_path):
 def test_mcnemar():
     assert mcnemar_exact([True] * 10, [False] * 10)["p_value"] < 0.01
     assert mcnemar_exact([True, False], [False, True])["p_value"] == 1.0
+
+
+def test_judge_audit_scoring_reweights_by_verdict_share():
+    from eval.judge_audit import score_rows
+    key = {"population": {"judged_correct": 80, "judged_incorrect": 20},
+           "rows": [{"row": i, "system": "s", "question_id": str(i), "judge_correct": i <= 4} for i in range(1, 9)]}
+    # judged correct (rows 1-4): human agrees on 3; judged incorrect (rows 5-8): human agrees on 2
+    labels = {1: True, 2: True, 3: True, 4: False, 5: False, 6: False, 7: True, 8: True}
+    r = score_rows(key, labels)
+    assert r["by_judge_verdict"]["judged_correct"]["agreement"] == 0.75
+    assert r["by_judge_verdict"]["judged_incorrect"]["agreement"] == 0.5
+    assert abs(r["overall_agreement_reweighted"] - (0.8 * 0.75 + 0.2 * 0.5)) < 1e-9
+    assert len(r["disagreements"]) == 3
