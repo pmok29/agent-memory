@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 from eval.metrics import compute
-from memory.data import load_config, load_dataset
+from memory.data import load_config, load_dataset, run_dir
 
 ORDER = ["none", "fc", "rag", "mem0", "ours"]
 
@@ -72,10 +72,8 @@ def render(m: dict, cfg: dict) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", required=True)
-    ap.add_argument("--run-id", help="override the config's run_id")
-    a = ap.parse_args()
-    cfg = load_config(a.config, a.run_id)
-    m = compute(Path("results/raw") / cfg["run_id"], load_dataset(cfg))
+    cfg = load_config(ap.parse_args().config)
+    m = compute(run_dir(cfg), load_dataset(cfg))
     out_dir = Path("results") / cfg["run_id"]
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "metrics.json").write_text(json.dumps(m, indent=1) + "\n")

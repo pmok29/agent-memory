@@ -17,7 +17,7 @@ import random
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from memory.data import is_abstention, load_config, load_dataset, read_jsonl
+from memory.data import is_abstention, load_config, load_dataset, read_jsonl, run_dir
 
 SYSTEMS = ("ours", "rag", "mem0", "fc")  # ablations reuse OURS answers' style; keep the sheet to headline systems
 RULES = {
@@ -33,7 +33,7 @@ FIELDS = ["row", "question_type", "question", "gold", "rule", "response", "human
 
 def _paths(cfg: dict) -> tuple[Path, Path, Path, Path]:
     out = Path("results") / cfg["run_id"] / "judge_audit"
-    return Path("results/raw") / cfg["run_id"], out / "sheet.csv", out / "key.json", out / "agreement.json"
+    return run_dir(cfg), out / "sheet.csv", out / "key.json", out / "agreement.json"
 
 
 def sample(judgments: list[dict], per_verdict: int, seed: int) -> list[dict]:

@@ -101,4 +101,4 @@ Recommendation questions ("any tips for my commute?") are a special case. The pr
 - One extraction call per session doesn't scale to very long sessions without chunking.
 - Supersession only compares against the five nearest candidates, so an update phrased very differently from the original can be missed.
 - Ids are per-namespace counters, so merging two namespaces would need renumbering.
-- An abstention can come back with an empty answer string (the model sets `abstain: true` and leaves `answer` blank). The validator should fill in the standard abstention text, and the judge marks the blank answer wrong. Seen once in the main run.
+- An abstention can come back with an empty answer string (the model sets `abstain: true` and leaves `answer` blank). The judge marks the blank answer wrong. Seen once in the main run. The fix belongs in `answer.py` (fill in the standard abstention text after parsing), so it covers every system, not just the ones that run the validator. It is left out so the committed runs stay reproducible.

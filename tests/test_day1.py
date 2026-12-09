@@ -40,7 +40,7 @@ def test_store_roundtrip_and_persistence(tmp_path):
     assert s.new_turns("q1", turns) == []
     assert [t.turn_id for t in s.get_turns("q1")] == ["S0:T0", "S1:T0", "S1:T1"]
     assert s.get_turns("q1")[0] == turns[0].__class__(**{**turns[0].__dict__, "has_answer": False})
-    assert s.session_ids("q1") == {"S0": "early", "S1": "late"}
+    assert {t.session_alias: t.session_id for t in s.get_turns("q1")} == {"S0": "early", "S1": "late"}
     assert s.bm25("q1", "turn", "Where did I move? Pune", 5) == ["S1:T0"]  # scoped to the namespace
     assert s.bm25("q1", "turn", "what is the", 5) == []  # stopwords only
 

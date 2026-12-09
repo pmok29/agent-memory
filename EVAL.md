@@ -112,7 +112,7 @@ Found while writing these docs, after the main run was finished.
 
 The supersession prompt shows facts as `NEW F12 (date): text`, and the output schema has `new` and `old` fields without saying whether they hold ids or text. The parser only accepted ids. Of the 355 cached supersession calls that reported an update, 224 (63%) answered with fact text, and those updates were silently dropped. In the first main run, only 117 of 58,474 facts in the 150 main haystacks were marked superseded.
 
-**Fix:** `memory/supersede.py:parse_updates` accepts either form and still keeps only pairs that were offered as candidates (covered by a test). The prompt wasn't changed, so the model's earlier decisions were replayed from the cache at no LLM cost. The rebuilt store has 294 superseded facts. A parse-version number is part of the store hash, so the first run's store and results remain reproducible.
+**Fix:** `memory/supersede.py:parse_updates` accepts either form and still keeps only pairs that were offered as candidates (covered by a test). The prompt wasn't changed, so the model's earlier decisions were replayed from the cache at no LLM cost. The rebuilt store has 294 superseded facts. A store-format version (`memory/system.py:STORE_VERSION`) is part of the store hash, so the fixed pipeline builds a new store and the first run's store and results are left as they were.
 
 | | v1 (bug) | v2 (fixed) |
 |---|---|---|
@@ -165,7 +165,7 @@ Every number is recomputed from the LLM cache (`make spend`), and a hard cap in 
 ```bash
 make setup data subset
 scripts/run_main.sh                     # v1 run, stops if any stage spends more than 1.5x its estimate
-.venv/bin/python -m eval.run --config configs/main.yaml --system ours --run-id main-v2    # etc.
+.venv/bin/python -m eval.run --config configs/main-v2.yaml --system ours                 # v2: same, into results/raw/main-v2
 make report CONFIG=configs/main.yaml    # tables from committed raw outputs, no API calls
 ```
 

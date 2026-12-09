@@ -14,7 +14,6 @@ import numpy as np
 from memory.llm import LLM, LLMResult
 
 MAX_CANDIDATES = 5
-PARSE_VERSION = 2  # 2: accept fact text as well as ids in the model's answer (part of the store hash)
 
 SYSTEM = """You maintain a user's long-term memory. For each NEW fact you are shown OLD facts from earlier
 conversations. Say which OLD facts the NEW fact updates, i.e. the OLD fact is no longer true or current

@@ -24,6 +24,7 @@ import shutil
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from importlib.metadata import version
+from itertools import groupby
 from pathlib import Path
 
 os.environ.setdefault("MEM0_TELEMETRY", "False")
@@ -36,14 +37,16 @@ import mem0.memory.main as mem0_main  # noqa: E402
 from mem0 import Memory  # noqa: E402
 
 from memory.answer import answer, cited_turn_ids  # noqa: E402
-from memory.data import iter_turns  # noqa: E402
+from memory.data import Turn, iter_turns  # noqa: E402
+from memory.extract import MAX_TOKENS  # noqa: E402  (same output cap as our extraction)
 from memory.llm import LLMError, usage  # noqa: E402
 from memory.retrieve import est_tokens  # noqa: E402
 
-MAX_TOKENS = 4096  # same output cap as our extraction
 EMBED_DIMS = 384  # bge-small-en-v1.5
 
-_local = threading.local()  # session date of the add() running on this thread
+# Session date of the add() running on this thread. Mem0 builds the extraction prompt itself, so the date reaches
+# the patched prompt builder this way; everything else per question lives on that question's CachedLLM.
+_local = threading.local()
 _orig_prompt = mem0_main.generate_additive_extraction_prompt
 
 
@@ -58,10 +61,12 @@ mem0_main.generate_additive_extraction_prompt = _dated_prompt
 
 
 class CachedLLM:
-    """Mem0 LLM interface (generate_response) backed by our async cached client running on the event loop."""
+    """Mem0 LLM interface (generate_response) backed by our async cached client running on the event loop.
+    One per question; collects that question's ingestion calls for costing."""
 
     def __init__(self, ctx, loop: asyncio.AbstractEventLoop):
         self.ctx, self.loop = ctx, loop
+        self.results, self.failed = [], 0
 
     def generate_response(self, messages, response_format=None, tools=None, tool_choice="auto", **kwargs):
         system = "\n\n".join(m["content"] for m in messages if m["role"] == "system") or None
@@ -72,10 +77,10 @@ class CachedLLM:
         try:
             res = asyncio.run_coroutine_threadsafe(coro, self.loop).result()
         except LLMError as e:  # truncated/refused: still costed; Mem0 stores nothing for this session
-            _local.results.append(e.result)
-            _local.failed += 1
+            self.results.append(e.result)
+            self.failed += 1
             return ""
-        _local.results.append(res)
+        self.results.append(res)
         return res.text
 
 
@@ -127,12 +132,11 @@ def _memory(cfg: dict, path: Path, llm: CachedLLM) -> Memory:
 _build_lock = threading.Lock()  # factory patching above is process-global
 
 
-def _ingest_and_search(item: dict, ctx, loop) -> tuple[list[dict], dict]:
+def _ingest_and_search(item: dict, sessions: dict[str, list[Turn]], ctx, loop) -> tuple[list[dict], dict]:
     cfg, qid = ctx.cfg, item["question_id"]
     path = Path("cache") / f"mem0-{ingest_hash(cfg)}" / qid
     done = path / "ingest.json"
     llm = CachedLLM(ctx, loop)
-    _local.results, _local.failed = [], 0
     if not done.exists() and path.exists():
         shutil.rmtree(path)  # a crashed ingest: rebuild from scratch (every finished LLM call is cached)
     path.mkdir(parents=True, exist_ok=True)
@@ -140,10 +144,6 @@ def _ingest_and_search(item: dict, ctx, loop) -> tuple[list[dict], dict]:
         mem = _memory(cfg, path, llm)
     try:
         if not done.exists():
-            turns = iter_turns(item)
-            sessions: dict[str, list] = {}
-            for t in turns:
-                sessions.setdefault(t.session_alias, []).append(t)
             for alias, ts in sessions.items():  # chronological: aliases are minted in date order
                 _local.date = ts[0].session_date
                 try:
@@ -151,7 +151,7 @@ def _ingest_and_search(item: dict, ctx, loop) -> tuple[list[dict], dict]:
                             metadata={"session": alias, "session_date": ts[0].session_date})
                 finally:
                     _local.date = None
-            ing = usage(_local.results, cfg["prices"]) | {"extract_failed": _local.failed}
+            ing = usage(llm.results, cfg["prices"]) | {"extract_failed": llm.failed}
             done.write_text(json.dumps(ing))
         ing = json.loads(done.read_text())
         hits = mem.search(item["question"], top_k=cfg["retrieval"]["k"], filters={"user_id": qid})["results"]
@@ -183,14 +183,12 @@ _POOL = ThreadPoolExecutor(max_workers=32, thread_name_prefix="mem0")
 
 async def run(item: dict, ctx) -> dict:
     loop = asyncio.get_running_loop()
-    hits, ing = await loop.run_in_executor(_POOL, _ingest_and_search, item, ctx, loop)
+    turns = iter_turns(item)
+    sessions = {alias: list(ts) for alias, ts in groupby(turns, key=lambda t: t.session_alias)}
+    hits, ing = await loop.run_in_executor(_POOL, _ingest_and_search, item, sessions, ctx, loop)
     context, mem_session, tokens = pack_memories(hits, ctx.cfg["retrieval"]["budget_tokens"])
     out, res = await answer(ctx.llm, ctx.cfg["models"], item["question"], item["question_date"], context)
-    turns = iter_turns(item)
-    by_session: dict[str, list[str]] = {}
-    for t in turns:
-        by_session.setdefault(t.session_alias, []).append(t.turn_id)
-    fact_sources = {mid: by_session.get(s, []) for mid, s in mem_session.items()}
+    fact_sources = {mid: [t.turn_id for t in sessions.get(s, [])] for mid, s in mem_session.items()}
     valid, invalid = cited_turn_ids(out["claims"], {t.turn_id for t in turns}, fact_sources)
     return {**out, "cited_turns": valid, "invalid_citations": invalid, "llm": [res], "context_tokens": tokens,
             "ingest": ing, "provenance": "session", "n_memories": len(hits)}

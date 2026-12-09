@@ -12,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
-from memory.data import is_abstention, iter_turns, read_jsonl
+from memory.data import is_abstention, iter_turns, read_jsonl, system_outputs
 
 REFERENCE = "ours"
 
@@ -39,15 +39,21 @@ def percentile(xs: list[float], q: float) -> float:
     return float(np.percentile(xs, q)) if xs else float("nan")
 
 
-def citation_scores(rec: dict, item: dict) -> dict:
-    """Citation metrics for one answerable question."""
-    gold_sessions = set(item["answer_session_ids"])
-    gold_turns = {t.turn_id for t in iter_turns(item) if t.has_answer}
+def gold_evidence(item: dict) -> tuple[set[str], set[str]]:
+    """(gold session ids, gold turn ids) for one question."""
+    return set(item["answer_session_ids"]), {t.turn_id for t in iter_turns(item) if t.has_answer}
+
+
+def citation_scores(rec: dict, gold: tuple[set[str], set[str]]) -> dict:
+    """Citation metrics for one answerable question. Session-level provenance (Mem0) has no turn recall."""
+    gold_sessions, gold_turns = gold
     cited = set(rec["cited_sessions"])
+    turn_level = rec.get("provenance", "turn") != "session"
     return {
         "precision": len(cited & gold_sessions) / len(cited) if cited else None,
         "recall": len(cited & gold_sessions) / len(gold_sessions) if gold_sessions else None,
-        "turn_recall": len(set(rec["cited_turns"]) & gold_turns) / len(gold_turns) if gold_turns else None,
+        "turn_recall": len(set(rec["cited_turns"]) & gold_turns) / len(gold_turns)
+        if gold_turns and turn_level else None,
     }
 
 
@@ -58,7 +64,8 @@ def mean(xs) -> float:
 
 def compute(run_dir: Path, items: dict[str, dict]) -> dict:
     judgments = {(j["system"], j["question_id"]): j["correct"] for j in read_jsonl(run_dir / "judgments.jsonl")}
-    systems = {p.stem: read_jsonl(p) for p in sorted(run_dir.glob("*.jsonl")) if p.name != "judgments.jsonl"}
+    systems = system_outputs(run_dir)
+    gold: dict[str, tuple[set[str], set[str]]] = {}  # built once per question, shared by every system
     out: dict = {"systems": {}, "n_questions": {}}
     correct_by: dict[str, dict[str, bool]] = {}
 
@@ -70,7 +77,9 @@ def compute(run_dir: Path, items: dict[str, dict]) -> dict:
         for r in recs:
             by_type[r["question_type"]].append(int(correct[r["question_id"]]))
         answerable = [r for r in recs if not is_abstention(r["question_id"])]
-        cites = [citation_scores(r, items[r["question_id"]]) for r in answerable]
+        cites = [citation_scores(r, gold.get(q) or gold.setdefault(q, gold_evidence(items[q])))
+                 for r in answerable for q in [r["question_id"]]]
+        ing = [r["ingest"] for r in recs if "ingest" in r]
         n_raw = sum(r.get("n_raw_claims", 0) for r in recs)
         acc = [int(correct[r["question_id"]]) for r in recs]
         out["systems"][name] = {
@@ -81,9 +90,7 @@ def compute(run_dir: Path, items: dict[str, dict]) -> dict:
             "abstention_accuracy": mean([int(correct[r["question_id"]]) for r in recs if is_abstention(r["question_id"])]),
             "citation_precision_session": mean(c["precision"] for c in cites),
             "citation_recall_session": mean(c["recall"] for c in cites),
-            # session-level provenance (Mem0) cannot be scored at turn level
-            "citation_turn_recall": mean(c["turn_recall"] for r, c in zip(answerable, cites)
-                                         if r.get("provenance") != "session"),
+            "citation_turn_recall": mean(c["turn_recall"] for c in cites),
             "answers_with_citations": mean([int(bool(r["cited_sessions"])) for r in answerable]),
             "invalid_citation_rate": mean([len(r["invalid_citations"]) / max(1, len(r["invalid_citations"]) + len(r["cited_turns"]))
                                            for r in recs]),
@@ -93,11 +100,9 @@ def compute(run_dir: Path, items: dict[str, dict]) -> dict:
             "latency_p50_s": percentile([r["latency_s"] for r in recs], 50),
             "latency_p95_s": percentile([r["latency_s"] for r in recs], 95),
             "cost_per_query_usd": mean([r["cost_usd"] for r in recs]),
-            "ingest_tokens_per_question": mean([r["ingest"]["input_tokens"] + r["ingest"]["output_tokens"]
-                                                for r in recs if "ingest" in r]) if any("ingest" in r for r in recs) else None,
-            "ingest_cost_per_question_usd": mean([r["ingest"]["cost_usd"] for r in recs if "ingest" in r])
-            if any("ingest" in r for r in recs) else None,
-            "extract_failed_sessions": sum(r["ingest"].get("extract_failed", 0) for r in recs if "ingest" in r),
+            "ingest_tokens_per_question": mean([i["input_tokens"] + i["output_tokens"] for i in ing]) if ing else None,
+            "ingest_cost_per_question_usd": mean([i["cost_usd"] for i in ing]) if ing else None,
+            "extract_failed_sessions": sum(i.get("extract_failed", 0) for i in ing),
         }
 
     if REFERENCE in correct_by:

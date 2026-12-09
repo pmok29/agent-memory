@@ -6,19 +6,19 @@ cd "$(dirname "$0")/.."
 PY=.venv/bin/python
 CFG=configs/main.yaml
 
-spend() { $PY -c "from memory.data import load_config; from memory.llm import LLM; c=load_config('$CFG'); print(f'{LLM(prices=c[\"prices\"], budget_usd=c[\"budget_usd\"]).spent_usd:.4f}')"; }
+spend() { $PY -m memory.llm spend --config $CFG --plain; }
 
-stage() {  # stage <name> <estimate_usd> <command...>
+before=$(spend)
+stage() {  # stage <name> <estimate_usd> <command...>; each stage's "after" is the next stage's "before"
   local name=$1 est=$2; shift 2
-  local before; before=$(spend)
   echo "== $name (estimate \$$est), spend before \$$before"
   "$@"
   local after; after=$(spend)
-  local used; used=$($PY -c "print(f'{$after-$before:.4f}')")
-  echo "== $name done: used \$$used, total \$$after"
-  if $PY -c "import sys; sys.exit(0 if $after-$before > 1.5*$est else 1)"; then
+  echo "== $name done: used \$$(awk -v a="$after" -v b="$before" 'BEGIN { printf "%.4f", a - b }'), total \$$after"
+  if awk -v a="$after" -v b="$before" -v e="$est" 'BEGIN { exit !(a - b > 1.5 * e) }'; then
     echo "!! $name used more than 1.5x its estimate; stopping"; exit 3
   fi
+  before=$after
 }
 
 stage ours 6.6 $PY -m eval.run --config $CFG --system ours

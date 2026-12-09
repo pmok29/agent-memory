@@ -44,7 +44,7 @@ eval: $(DATA)
 
 # Total Anthropic spend so far (summed over the LLM cache, priced with CONFIG's price table), vs budget_usd.
 spend:
-	@$(PY) -c "from memory.data import load_config; from memory.llm import LLM; c=load_config('$(CONFIG)'); l=LLM(prices=c['prices'], budget_usd=c.get('budget_usd', 0)); print(f'Anthropic spend: \$${l.spent_usd:.4f} of \$${c.get(\"budget_usd\")} budget')"
+	@$(PY) -m memory.llm spend --config $(CONFIG)
 
 # Hand-check the judge (no API calls): export a blind 50-row sheet, fill in y/n, then score agreement.
 audit-export:

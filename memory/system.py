@@ -12,14 +12,20 @@ from memory.retrieve import retrieve
 from memory.validate import validate
 
 
+# Bump on any change to how LLM output becomes stored memory (fact parsing, supersession parsing, id minting),
+# so a changed pipeline never reuses an old store. 2 = supersession accepts fact text as well as ids (EVAL.md).
+# Version 1 adds nothing to the key, so the v1 store hash is unchanged (rebuilding v1 itself needs commit b5891c5).
+STORE_VERSION = 2
+
+
 def ingest_hash(cfg: dict) -> str:
     """Hash of everything that shapes stored memory. Changing any of it gives a fresh store, so tuning runs never
     silently reuse facts or supersessions built with other settings."""
     from memory import extract, supersede
     key = [cfg["models"]["extract"], cfg["models"]["thinking"], cfg["embedder"], cfg["supersede"],
            extract.SYSTEM, extract.SCHEMA, extract.MAX_TOKENS, supersede.SYSTEM, supersede.SCHEMA, supersede.MAX_CANDIDATES]
-    if supersede.PARSE_VERSION > 1:  # keeps the v1 store hash (and its committed results) reproducible
-        key.append(supersede.PARSE_VERSION)
+    if STORE_VERSION > 1:
+        key.append(STORE_VERSION)
     return hashlib.sha256(json.dumps(key, sort_keys=True).encode()).hexdigest()[:10]
 
 
@@ -28,7 +34,7 @@ class Ctx:
 
     def __init__(self, cfg: dict, llm: LLM | None = None, store=None, embedder=None):
         self.cfg = cfg
-        self.llm = llm or LLM(concurrency=cfg["concurrency"], prices=cfg["prices"], budget_usd=cfg.get("budget_usd"))
+        self.llm = llm or LLM.from_config(cfg)
         self._store, self._embedder = store, embedder
 
     @property

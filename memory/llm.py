@@ -14,8 +14,6 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-import anthropic
-
 DEFAULT_CACHE = Path("cache/llm_cache.sqlite")
 OK_STOPS = ("end_turn", "stop_sequence")
 OPENROUTER_PREFIX = "openrouter/"  # e.g. "openrouter/qwen/qwen3-30b-a3b-instruct-2507" (hosted open models)
@@ -58,19 +56,22 @@ class LLMResult:
     def json(self) -> dict | list:
         return json.loads(self.text)
 
+    @classmethod
+    def from_usage(cls, text: str, model: str, u: dict, cached: bool) -> "LLMResult":
+        return cls(text, model, u["input_tokens"], u["output_tokens"], u["latency_s"], cached,
+                   u.get("cache_read_tokens", 0), u.get("cache_write_tokens", 0))
+
 
 class LLM:
     def __init__(self, cache_path: Path = DEFAULT_CACHE, concurrency: int = 6, client=None,
                  prices: dict | None = None, budget_usd: float | None = None):
         self.db = connect(cache_path)
-        self.db.execute(
-            "CREATE TABLE IF NOT EXISTS llm_cache (key TEXT PRIMARY KEY, request TEXT, response TEXT, usage_json TEXT)"
-        )
+        init_cache(self.db)
         # Hard cap on Anthropic spend across all runs. Every paid call is in the cache table, so total spend is
         # recomputed from it at startup. Before each call we reserve a worst-case cost (generous prompt-token
         # estimate + full max_tokens); a call that could cross the budget raises BudgetExceeded instead of running.
         self.prices, self.budget_usd = prices or {}, budget_usd
-        self.spent_usd = self._anthropic_spend() if budget_usd is not None else 0.0
+        self.spent_usd = anthropic_spend(self.db, self.prices) if budget_usd is not None else 0.0
         self.reserved_usd = 0.0
         self._client = client  # Anthropic client, built on first Claude call (local-only runs need no key)
         self._ollama = None
@@ -78,19 +79,10 @@ class LLM:
         self.sem = asyncio.Semaphore(concurrency)
         self.inflight: dict[str, asyncio.Future] = {}
 
-    def _anthropic_spend(self) -> float:
-        total = 0.0
-        for req, usage in self.db.execute("SELECT request, usage_json FROM llm_cache"):
-            model = json.loads(req)["model"]
-            if not is_paid_anthropic(model):
-                continue
-            u = json.loads(usage)
-            tiers = self.prices.get(model)
-            if tiers is None:  # unknown Claude model in the cache: price it at the dearest configured rate
-                tiers = [max((t for ts in self.prices.values() for t in ts), key=lambda t: t["output"])]
-            total += cost_usd({model: tiers}, model, u["input_tokens"], u["output_tokens"],
-                              u.get("cache_read_tokens", 0), u.get("cache_write_tokens", 0))
-        return total
+    @classmethod
+    def from_config(cls, cfg: dict) -> "LLM":
+        """The budget-guarded client every run uses."""
+        return cls(concurrency=cfg["concurrency"], prices=cfg["prices"], budget_usd=cfg.get("budget_usd"))
 
     def _worst_case_usd(self, req: dict) -> float:
         est_input = len(json.dumps(req)) // 3 + 100  # ~3 chars/token over-estimates English prompts
@@ -133,17 +125,16 @@ class LLM:
                 self.inflight[key] = fut
             text, usage = await asyncio.shield(self.inflight[key])
             cached = shared
-        res = LLMResult(text, model, usage["input_tokens"], usage["output_tokens"], usage["latency_s"], cached,
-                        usage.get("cache_read_tokens", 0), usage.get("cache_write_tokens", 0))
+        res = LLMResult.from_usage(text, model, usage, cached)
         if usage.get("stop_reason", "end_turn") not in OK_STOPS:
             raise LLMError(f"{model} stopped with {usage['stop_reason']} (request {usage.get('request_id')})", res)
         return res
 
     async def _call(self, key: str, req: dict, expect_json: bool) -> tuple[str, dict]:
         model = req["model"]
-        backend = (self._call_ollama if model.startswith(OLLAMA_PREFIX)
-                   else self._call_openrouter if model.startswith(OPENROUTER_PREFIX) else self._call_anthropic)
-        guarded = self.budget_usd is not None and is_paid_anthropic(model)
+        backend = {"anthropic": self._call_anthropic, "openrouter": self._call_openrouter,
+                   "ollama": self._call_ollama}[provider(model)]
+        guarded = self.budget_usd is not None and provider(model) == "anthropic"
         async with self.sem:
             reserve = 0.0
             if guarded:
@@ -159,17 +150,17 @@ class LLM:
             finally:
                 self.reserved_usd -= reserve
             if guarded:
-                self.spent_usd += cost_usd(self.prices, model, usage["input_tokens"], usage["output_tokens"],
-                                           usage.get("cache_read_tokens", 0), usage.get("cache_write_tokens", 0))
+                self.spent_usd += usage_cost(self.prices, model, usage)
         if usage["stop_reason"] in OK_STOPS and expect_json:
             json.loads(text)  # malformed JSON raises here and is not cached, so a rerun retries it
         with self.db:
-            self.db.execute("INSERT OR REPLACE INTO llm_cache VALUES (?, ?, ?, ?)",
-                            (key, json.dumps(req), text, json.dumps(usage)))
+            self.db.execute("INSERT OR REPLACE INTO llm_cache (key, request, response, usage_json, model) "
+                            "VALUES (?, ?, ?, ?, ?)", (key, json.dumps(req), text, json.dumps(usage), model))
         return text, usage
 
     async def _call_anthropic(self, req: dict) -> tuple[str, dict]:
         if self._client is None:
+            import anthropic  # lazy: SQLite-only commands (mem inspect, mem facts) skip the import
             self._client = anthropic.AsyncAnthropic(max_retries=8)
         body = dict(req)
         if "system" in body:  # cache the fixed system prompt; billing only, so it stays out of the cache key
@@ -190,9 +181,8 @@ class LLM:
             import openai
             self._openrouter = openai.AsyncOpenAI(base_url="https://openrouter.ai/api/v1",
                                                   api_key=os.environ["OPENROUTER_API_KEY"], max_retries=8)
-        messages = ([{"role": "system", "content": req["system"]}] if "system" in req else []) + req["messages"]
+        messages, schema = _chat_messages(req)
         kwargs: dict = {}
-        schema = req.get("output_config", {}).get("format", {}).get("schema")
         if schema:
             kwargs["response_format"] = {"type": "json_schema",
                                          "json_schema": {"name": "output", "strict": True, "schema": schema}}
@@ -203,7 +193,7 @@ class LLM:
             extra_body={"provider": {"require_parameters": True}},
         )
         choice = resp.choices[0]
-        stop = {"stop": "end_turn", "length": "max_tokens"}.get(choice.finish_reason, choice.finish_reason)
+        stop = _STOP_MAP.get(choice.finish_reason, choice.finish_reason)
         return choice.message.content or "", {"input_tokens": resp.usage.prompt_tokens,
                                               "output_tokens": resp.usage.completion_tokens,
                                               "stop_reason": stop, "request_id": resp.id}
@@ -213,22 +203,56 @@ class LLM:
         if self._ollama is None:
             import ollama
             self._ollama = ollama.AsyncClient()
-        messages = ([{"role": "system", "content": req["system"]}] if "system" in req else []) + req["messages"]
-        fmt = req.get("output_config", {}).get("format", {}).get("schema")
+        messages, schema = _chat_messages(req)
         resp = await self._ollama.chat(
-            model=req["model"][len(OLLAMA_PREFIX):], messages=messages, format=fmt,
+            model=req["model"][len(OLLAMA_PREFIX):], messages=messages, format=schema,
             think=req["thinking"]["type"] != "disabled",
             options={"temperature": 0, "num_ctx": OLLAMA_NUM_CTX, "num_predict": req["max_tokens"]},
         )
-        stop = {"stop": "end_turn", "length": "max_tokens"}.get(resp.done_reason, resp.done_reason)
+        stop = _STOP_MAP.get(resp.done_reason, resp.done_reason)
         if resp.prompt_eval_count >= OLLAMA_NUM_CTX - 16:  # Ollama silently drops the start of over-long prompts
             stop = "context_overflow"
         return resp.message.content, {"input_tokens": resp.prompt_eval_count, "output_tokens": resp.eval_count,
                                       "stop_reason": stop, "request_id": None}
 
 
-def is_paid_anthropic(model: str) -> bool:
-    return not model.startswith((OLLAMA_PREFIX, OPENROUTER_PREFIX))
+_STOP_MAP = {"stop": "end_turn", "length": "max_tokens"}  # OpenAI-style finish reasons -> Anthropic stop reasons
+
+
+def _chat_messages(req: dict) -> tuple[list[dict], dict | None]:
+    """Anthropic-shaped request -> chat messages (system first) and the JSON schema, for the open-model backends."""
+    system = [{"role": "system", "content": req["system"]}] if "system" in req else []
+    return system + req["messages"], req.get("output_config", {}).get("format", {}).get("schema")
+
+
+def provider(model: str) -> str:
+    """Which backend serves a model id. Only "anthropic" is paid and counted against budget_usd."""
+    return "ollama" if model.startswith(OLLAMA_PREFIX) else "openrouter" if model.startswith(OPENROUTER_PREFIX) \
+        else "anthropic"
+
+
+def init_cache(db: sqlite3.Connection) -> None:
+    """Create the cache table. The model column lets spend be summed without parsing every request body
+    (hundreds of MB once full-context prompts are cached); older caches get it added and filled once."""
+    db.execute("CREATE TABLE IF NOT EXISTS llm_cache "
+               "(key TEXT PRIMARY KEY, request TEXT, response TEXT, usage_json TEXT, model TEXT)")
+    if "model" not in {r[1] for r in db.execute("PRAGMA table_info(llm_cache)")}:
+        with db:
+            db.execute("ALTER TABLE llm_cache ADD COLUMN model TEXT")
+            db.execute("UPDATE llm_cache SET model = json_extract(request, '$.model')")
+
+
+def anthropic_spend(db: sqlite3.Connection, prices: dict) -> float:
+    """Total Anthropic spend over every cached call (paid failures included)."""
+    total = 0.0
+    for model, u in db.execute("SELECT model, usage_json FROM llm_cache"):
+        if provider(model) != "anthropic":
+            continue
+        tiers = prices.get(model)
+        if tiers is None:  # unknown Claude model in the cache: price it at the dearest configured rate
+            tiers = [max((t for ts in prices.values() for t in ts), key=lambda t: t["output"])]
+        total += usage_cost({model: tiers}, model, json.loads(u))
+    return total
 
 
 CACHE_WRITE_MULT, CACHE_READ_MULT = 1.25, 0.1  # Anthropic 5-minute prompt cache, relative to the input price
@@ -238,7 +262,7 @@ def cost_usd(prices: dict, model: str, input_tokens: int, output_tokens: int,
              cache_read: int = 0, cache_write: int = 0) -> float:
     """Price a call using the first tier whose max_input covers the prompt size. input_tokens is the full prompt;
     cache_read/cache_write are the parts served from / written to the prompt cache. Local models are free."""
-    if model.startswith(OLLAMA_PREFIX):
+    if provider(model) == "ollama":
         return 0.0
     for tier in prices[model]:
         if tier["max_input"] is None or input_tokens <= tier["max_input"]:
@@ -246,6 +270,12 @@ def cost_usd(prices: dict, model: str, input_tokens: int, output_tokens: int,
             billed_in = fresh + cache_write * CACHE_WRITE_MULT + cache_read * CACHE_READ_MULT
             return (billed_in * tier["input"] + output_tokens * tier["output"]) / 1e6
     raise ValueError(f"no price tier for {model}")
+
+
+def usage_cost(prices: dict, model: str, u: dict) -> float:
+    """cost_usd for a stored usage dict (rows cached before prompt caching have no cache-token fields)."""
+    return cost_usd(prices, model, u["input_tokens"], u["output_tokens"],
+                    u.get("cache_read_tokens", 0), u.get("cache_write_tokens", 0))
 
 
 def usage(results: list[LLMResult], prices: dict) -> dict:
@@ -262,3 +292,23 @@ def usage(results: list[LLMResult], prices: dict) -> dict:
                                  r.cache_write_tokens) for r in results),
         "cache_read_tokens": sum(r.cache_read_tokens for r in results),
     }
+
+
+def main() -> None:
+    """python -m memory.llm spend --config configs/main.yaml: total Anthropic spend vs budget_usd."""
+    import argparse
+    from memory.data import load_config
+    ap = argparse.ArgumentParser()
+    ap.add_argument("cmd", choices=["spend"])
+    ap.add_argument("--config", default="configs/main.yaml")
+    ap.add_argument("--plain", action="store_true", help="print only the number (for scripts)")
+    a = ap.parse_args()
+    cfg = load_config(a.config)
+    db = connect(DEFAULT_CACHE)
+    init_cache(db)
+    spent = anthropic_spend(db, cfg["prices"])
+    print(f"{spent:.4f}" if a.plain else f"Anthropic spend: ${spent:.4f} of ${cfg.get('budget_usd')} budget")
+
+
+if __name__ == "__main__":
+    main()

@@ -92,9 +92,10 @@ def cmd_inspect(args) -> None:
     for c in out["claims"]:
         print(f"claim: {c['text']}")
         for cid in c["citations"]:
-            if cid in facts:
-                print(f"  fact {format_fact(facts[cid])}")
-            for tid in facts[cid]["source_turns"] if cid in facts else [cid]:
+            f = facts.get(cid)
+            if f:
+                print(f"  fact {format_fact(f)}")
+            for tid in f["source_turns"] if f else [cid]:
                 t = turns.get(tid)
                 if t is None:
                     print(f"    [{tid}] unknown id (not in this namespace)")

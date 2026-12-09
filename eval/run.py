@@ -8,7 +8,7 @@ import json
 import sys
 from pathlib import Path
 
-from memory.data import alias_map, load_config, load_dataset, load_subset, read_jsonl, session_of
+from memory.data import alias_map, load_config, load_dataset, load_subset, read_jsonl, run_dir, session_of
 from memory.llm import usage
 from memory.system import Ctx
 
@@ -62,7 +62,7 @@ async def run(cfg: dict, system: str, limit: int | None, per_type: int | None = 
         qids = take_per_type(qids, items, per_type)
     qids = qids[:limit]
     name = cfg.get("name", system)
-    out_path = Path("results/raw") / cfg["run_id"] / f"{name}.jsonl"
+    out_path = run_dir(cfg) / f"{name}.jsonl"
     out_path.parent.mkdir(parents=True, exist_ok=True)
     done = {r["question_id"] for r in read_jsonl(out_path)}
     todo = [q for q in qids if q not in done]
@@ -101,10 +101,9 @@ def main() -> None:
     ap.add_argument("--config", required=True)
     ap.add_argument("--system", required=True, choices=sorted(SYSTEMS))
     ap.add_argument("--limit", type=int, help="only the first N subset questions (smoke tests)")
-    ap.add_argument("--run-id", help="override the config's run_id (results/raw/<run_id>/)")
     ap.add_argument("--per-type", type=int, help="only the first N questions of each type (budget-limited runs)")
     args = ap.parse_args()
-    asyncio.run(run(load_config(args.config, args.run_id), args.system, args.limit, args.per_type))
+    asyncio.run(run(load_config(args.config), args.system, args.limit, args.per_type))
 
 
 if __name__ == "__main__":

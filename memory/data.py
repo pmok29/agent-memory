@@ -34,26 +34,28 @@ def load_env(path: str | Path = ".env") -> None:
             os.environ.setdefault(key.strip(), value.strip().strip("'\""))
 
 
-def load_config(path: str | Path, run_id: str | None = None) -> dict:
+def load_config(path: str | Path) -> dict:
     """Load YAML. A config with `extends: <path>` (relative to this file) is deep-merged over that base.
     Also loads API keys from .env."""
     load_env()
     cfg = yaml.safe_load(Path(path).read_text())
     base = cfg.pop("extends", None)
-    cfg = _merge(load_config(Path(path).parent / base), cfg) if base else cfg
-    return cfg | {"run_id": run_id} if run_id else cfg
+    return _merge(load_config(Path(path).parent / base), cfg) if base else cfg
 
 
 @lru_cache(maxsize=2)
-def _load_json(path: str) -> list[dict]:
-    return json.loads(Path(path).read_text())
+def _load_json(path: str) -> tuple[str, list[dict]]:
+    """(sha256, parsed list) from one read of the file."""
+    data = Path(path).read_bytes()
+    return hashlib.sha256(data).hexdigest(), json.loads(data)
 
 
 def trim_haystack(item: dict, max_sessions: int) -> dict:
     """Keep the gold sessions plus seeded random distractors, up to max_sessions, in original order.
     Only for local dry runs on small-context models; real runs use the full haystack."""
     ids = item["haystack_session_ids"]
-    gold = [i for i, sid in enumerate(ids) if sid in set(item["answer_session_ids"])]
+    answer_ids = set(item["answer_session_ids"])
+    gold = [i for i, sid in enumerate(ids) if sid in answer_ids]
     others = [i for i in range(len(ids)) if i not in set(gold)]
     rng = random.Random(item["question_id"])
     keep = set(gold) | set(rng.sample(others, max(0, min(len(others), max_sessions - len(gold)))))
@@ -66,11 +68,10 @@ def load_dataset(cfg: dict, verify: bool = False) -> dict[str, dict]:
     If cfg sets haystack.max_sessions, every haystack is trimmed (dry runs only)."""
     ds = cfg["dataset"]
     path = ds["local_path"]
-    if verify:
-        digest = hashlib.sha256(Path(path).read_bytes()).hexdigest()
-        if digest != ds["sha256"]:
-            raise ValueError(f"{path} sha256 {digest} != pinned {ds['sha256']}")
-    items = {q["question_id"]: q for q in _load_json(path)}
+    digest, data = _load_json(path)
+    if verify and digest != ds["sha256"]:
+        raise ValueError(f"{path} sha256 {digest} != pinned {ds['sha256']}")
+    items = {q["question_id"]: q for q in data}
     max_sessions = cfg.get("haystack", {}).get("max_sessions")
     if max_sessions:
         items = {qid: trim_haystack(q, max_sessions) for qid, q in items.items()}
@@ -88,6 +89,15 @@ def read_jsonl(path: Path) -> list[dict]:
         except json.JSONDecodeError:
             continue
     return rows
+
+
+def run_dir(cfg: dict) -> Path:
+    return Path("results/raw") / cfg["run_id"]
+
+
+def system_outputs(run: Path) -> dict[str, list[dict]]:
+    """{system name: records} for every system output file in a run directory (everything but judgments)."""
+    return {p.stem: read_jsonl(p) for p in sorted(run.glob("*.jsonl")) if p.name != "judgments.jsonl"}
 
 
 def load_subset(cfg: dict) -> list[str]:

@@ -98,10 +98,6 @@ class Store:
         ).fetchall()
         return [Turn(*r) for r in rows]
 
-    def session_ids(self, ns: str) -> dict[str, str]:
-        """session alias -> original session id."""
-        return dict(self.db.execute("SELECT session_alias, session_id FROM sessions WHERE ns = ?", (ns,)).fetchall())
-
     def get_facts(self, ns: str) -> list[dict]:
         """All facts (current and superseded) in insertion order, each with its source turn ids."""
         facts = [dict(zip(FACT_COLS, r)) for r in self.db.execute(

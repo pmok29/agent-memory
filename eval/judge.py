@@ -10,7 +10,7 @@ import asyncio
 import json
 from pathlib import Path
 
-from memory.data import is_abstention, load_config, load_dataset
+from memory.data import is_abstention, load_config, load_dataset, read_jsonl, run_dir, system_outputs
 from memory.llm import LLM
 
 _STD = "I will give you a question, a correct answer, and a response from a model. Please answer yes if the response contains the correct answer. Otherwise, answer no. If the response is equivalent to the correct answer or contains all the intermediate steps to get the correct answer, you should also answer yes. If the response only contains a subset of the information required by the answer, answer no. \n\nQuestion: {}\n\nCorrect Answer: {}\n\nModel Response: {}\n\nIs the model response correct? Answer yes or no only."
@@ -39,18 +39,13 @@ def parse_verdict(text: str) -> bool:
 
 
 async def judge_run(cfg: dict) -> Path:
-    run_dir = Path("results/raw") / cfg["run_id"]
-    out_path = run_dir / "judgments.jsonl"
-    done = set()
-    if out_path.exists():
-        done = {(r["system"], r["question_id"]) for r in map(json.loads, out_path.open())}
+    out_path = run_dir(cfg) / "judgments.jsonl"
+    done = {(r["system"], r["question_id"]) for r in read_jsonl(out_path)}
     items = load_dataset(cfg)
-    records = [
-        r for p in sorted(run_dir.glob("*.jsonl")) if p.name != "judgments.jsonl"
-        for r in map(json.loads, p.open()) if (r["system"], r["question_id"]) not in done
-    ]
+    records = [r for recs in system_outputs(run_dir(cfg)).values() for r in recs
+               if (r["system"], r["question_id"]) not in done]
     model = cfg["models"]["judge"]
-    llm = LLM(concurrency=cfg["concurrency"], prices=cfg["prices"], budget_usd=cfg.get("budget_usd"))
+    llm = LLM.from_config(cfg)
 
     async def one(r: dict) -> dict:
         res = await llm.complete(model, judge_prompt(items[r["question_id"]], r["answer"]), thinking="adaptive", max_tokens=2048)
@@ -67,9 +62,7 @@ async def judge_run(cfg: dict) -> Path:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", required=True)
-    ap.add_argument("--run-id", help="override the config's run_id")
-    a = ap.parse_args()
-    asyncio.run(judge_run(load_config(a.config, a.run_id)))
+    asyncio.run(judge_run(load_config(ap.parse_args().config)))
 
 
 if __name__ == "__main__":
