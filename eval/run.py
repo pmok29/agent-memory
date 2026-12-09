@@ -101,9 +101,10 @@ def main() -> None:
     ap.add_argument("--config", required=True)
     ap.add_argument("--system", required=True, choices=sorted(SYSTEMS))
     ap.add_argument("--limit", type=int, help="only the first N subset questions (smoke tests)")
+    ap.add_argument("--run-id", help="override the config's run_id (results/raw/<run_id>/)")
     ap.add_argument("--per-type", type=int, help="only the first N questions of each type (budget-limited runs)")
     args = ap.parse_args()
-    asyncio.run(run(load_config(args.config), args.system, args.limit, args.per_type))
+    asyncio.run(run(load_config(args.config, args.run_id), args.system, args.limit, args.per_type))
 
 
 if __name__ == "__main__":

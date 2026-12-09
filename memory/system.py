@@ -18,6 +18,8 @@ def ingest_hash(cfg: dict) -> str:
     from memory import extract, supersede
     key = [cfg["models"]["extract"], cfg["models"]["thinking"], cfg["embedder"], cfg["supersede"],
            extract.SYSTEM, extract.SCHEMA, extract.MAX_TOKENS, supersede.SYSTEM, supersede.SCHEMA, supersede.MAX_CANDIDATES]
+    if supersede.PARSE_VERSION > 1:  # keeps the v1 store hash (and its committed results) reproducible
+        key.append(supersede.PARSE_VERSION)
     return hashlib.sha256(json.dumps(key, sort_keys=True).encode()).hexdigest()[:10]
 
 

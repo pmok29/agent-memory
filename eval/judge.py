@@ -67,7 +67,9 @@ async def judge_run(cfg: dict) -> Path:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", required=True)
-    asyncio.run(judge_run(load_config(ap.parse_args().config)))
+    ap.add_argument("--run-id", help="override the config's run_id")
+    a = ap.parse_args()
+    asyncio.run(judge_run(load_config(a.config, a.run_id)))
 
 
 if __name__ == "__main__":

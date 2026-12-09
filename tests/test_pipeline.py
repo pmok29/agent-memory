@@ -169,3 +169,16 @@ def test_truncated_extraction_keeps_turns_and_is_counted(tmp_path):
     assert u["extract_failed"] == 1 and u["n_facts"] == 1 and u["calls"] == 2  # truncated call still costed
     assert len(store.get_turns("q1")) == len(iter_turns(ITEM))
     assert store.ingest_usage("q1")["extract_failed"] == 1
+
+
+def test_supersession_accepts_ids_or_fact_text():
+    from memory.supersede import parse_updates
+    by_id = {"F0": {"text": "The user moved to Pune."}, "F1": {"text": "The user has a cat."},
+             "F2": {"text": "The user relocated to Mumbai."}}
+    cands = {"F2": ["F0", "F1"]}
+    as_ids = [{"new": "F2", "old": ["F0"]}]
+    as_text = [{"new": "The user relocated to Mumbai.", "old": ["The user moved to Pune."]}]
+    not_offered = [{"new": "F2", "old": ["F9", "Some other fact."]}, {"new": "F0", "old": ["F1"]}]
+    assert parse_updates(as_ids, ["F2"], cands, by_id) == [("F0", "F2")]
+    assert parse_updates(as_text, ["F2"], cands, by_id) == [("F0", "F2")]
+    assert parse_updates(not_offered, ["F2"], cands, by_id) == []

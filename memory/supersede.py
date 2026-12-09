@@ -14,6 +14,7 @@ import numpy as np
 from memory.llm import LLM, LLMResult
 
 MAX_CANDIDATES = 5
+PARSE_VERSION = 2  # 2: accept fact text as well as ids in the model's answer (part of the store hash)
 
 SYSTEM = """You maintain a user's long-term memory. For each NEW fact you are shown OLD facts from earlier
 conversations. Say which OLD facts the NEW fact updates, i.e. the OLD fact is no longer true or current
@@ -85,8 +86,26 @@ async def check_session(llm: LLM, models: dict, new_ids: list[str], cands: dict[
         return [], None
     res = await llm.complete(models["extract"], "\n\n".join(blocks), system=SYSTEM, schema=SCHEMA,
                              thinking=models["thinking"])
+    return parse_updates(res.json()["updates"], new_ids, cands, by_id), res
+
+
+def parse_updates(updates: list[dict], new_ids: list[str], cands: dict[str, list[str]],
+                  by_id: dict[str, dict]) -> list[tuple[str, str]]:
+    """Model output -> [(old_id, new_id)], keeping only pairs that were offered as candidates.
+
+    The prompt shows each fact as "NEW F12 (date): text" and the schema doesn't say which to return, so the model
+    answers with ids about a third of the time and with the fact text otherwise. Both are accepted. (Until this
+    was found, text answers were silently dropped and supersession was nearly inert; see EVAL.md.)"""
+    new_by_text = {by_id[n]["text"].strip(): n for n in reversed(new_ids) if n in cands}
     pairs = []
-    for u in res.json()["updates"]:
-        allowed = set(cands.get(u["new"], []))
-        pairs += [(o, u["new"]) for o in u["old"] if o in allowed]
-    return pairs, res
+    for u in updates:
+        nid = u["new"].strip()
+        nid = nid if nid in cands else new_by_text.get(nid)
+        if nid is None:
+            continue
+        old_by_text = {by_id[o]["text"].strip(): o for o in reversed(cands[nid])}
+        for o in u["old"]:
+            oid = o.strip() if o.strip() in cands[nid] else old_by_text.get(o.strip())
+            if oid is not None and (oid, nid) not in pairs:
+                pairs.append((oid, nid))
+    return pairs

@@ -34,13 +34,14 @@ def load_env(path: str | Path = ".env") -> None:
             os.environ.setdefault(key.strip(), value.strip().strip("'\""))
 
 
-def load_config(path: str | Path) -> dict:
+def load_config(path: str | Path, run_id: str | None = None) -> dict:
     """Load YAML. A config with `extends: <path>` (relative to this file) is deep-merged over that base.
     Also loads API keys from .env."""
     load_env()
     cfg = yaml.safe_load(Path(path).read_text())
     base = cfg.pop("extends", None)
-    return _merge(load_config(Path(path).parent / base), cfg) if base else cfg
+    cfg = _merge(load_config(Path(path).parent / base), cfg) if base else cfg
+    return cfg | {"run_id": run_id} if run_id else cfg
 
 
 @lru_cache(maxsize=2)

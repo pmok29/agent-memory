@@ -72,7 +72,9 @@ def render(m: dict, cfg: dict) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", required=True)
-    cfg = load_config(ap.parse_args().config)
+    ap.add_argument("--run-id", help="override the config's run_id")
+    a = ap.parse_args()
+    cfg = load_config(a.config, a.run_id)
     m = compute(Path("results/raw") / cfg["run_id"], load_dataset(cfg))
     out_dir = Path("results") / cfg["run_id"]
     out_dir.mkdir(parents=True, exist_ok=True)
