@@ -59,7 +59,7 @@ make spend                                          # Claude spend so far vs the
 make run SYSTEM=ours CONFIG=configs/main.yaml       # also: rag, mem0, fc (add PER_TYPE=10 for the 60-question FC slice)
 make judge report CONFIG=configs/main.yaml          # judge every answer, then rebuild the tables
 scripts/run_main.sh                                 # the whole main run, stopping if a stage overspends
-# a config that extends main.yaml with its own run_id writes a separate run (configs/main-v2.yaml)
+# --run-id <name> on eval.run / eval.judge / eval.report writes a separate run (main-v2 was made this way)
 ```
 
 Every LLM call is cached in SQLite by request hash. Rerunning anything already run costs nothing, and `make report` rebuilds every table from the committed raw outputs in `results/raw/` with no API calls.

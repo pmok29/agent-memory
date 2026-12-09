@@ -8,7 +8,7 @@ import json
 import sys
 from pathlib import Path
 
-from memory.data import alias_map, load_config, load_dataset, load_subset, read_jsonl, run_dir, session_of
+from memory.data import add_config_args, alias_map, config_from_args, load_dataset, load_subset, read_jsonl, run_dir, session_of
 from memory.llm import usage
 from memory.system import Ctx
 
@@ -98,12 +98,12 @@ async def run(cfg: dict, system: str, limit: int | None, per_type: int | None = 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--config", required=True)
+    add_config_args(ap)
     ap.add_argument("--system", required=True, choices=sorted(SYSTEMS))
     ap.add_argument("--limit", type=int, help="only the first N subset questions (smoke tests)")
     ap.add_argument("--per-type", type=int, help="only the first N questions of each type (budget-limited runs)")
     args = ap.parse_args()
-    asyncio.run(run(load_config(args.config), args.system, args.limit, args.per_type))
+    asyncio.run(run(config_from_args(args), args.system, args.limit, args.per_type))
 
 
 if __name__ == "__main__":

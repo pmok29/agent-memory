@@ -1,6 +1,9 @@
 import asyncio
 import json
+import sqlite3
 from types import SimpleNamespace
+
+import pytest
 
 from eval.select_subset import select
 from memory.answer import cited_turn_ids, format_turns
@@ -191,3 +194,15 @@ def test_prompt_cache_pricing_and_request(tmp_path):
     # cache key ignores cache_control: same request is a local cache hit, and spend survives a restart
     assert asyncio.run(llm.complete("claude-x", "hi", system="SYS", max_tokens=10)).cached
     assert LLM(tmp_path / "c.sqlite", prices=prices, budget_usd=1.0).spent_usd == pytest.approx(expected)
+
+
+def test_spend_counts_rows_written_by_older_code(tmp_path):
+    """Older checkouts insert into the 4-column llm_cache without an llm_model row; spend still prices them."""
+    prices = {"claude-x": [{"max_input": None, "input": 1.0, "output": 2.0}]}
+    path = tmp_path / "c.sqlite"
+    LLM(path, prices=prices, budget_usd=1.0)  # creates both tables
+    old = sqlite3.connect(path)
+    with old:
+        old.execute("INSERT INTO llm_cache VALUES (?, ?, ?, ?)",
+                    ("k", json.dumps({"model": "claude-x"}), "ok", json.dumps({"input_tokens": 1000, "output_tokens": 10})))
+    assert LLM(path, prices=prices, budget_usd=1.0).spent_usd == pytest.approx((1000 + 20) / 1e6)

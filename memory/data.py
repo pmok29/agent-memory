@@ -44,10 +44,8 @@ def load_config(path: str | Path) -> dict:
 
 
 @lru_cache(maxsize=2)
-def _load_json(path: str) -> tuple[str, list[dict]]:
-    """(sha256, parsed list) from one read of the file."""
-    data = Path(path).read_bytes()
-    return hashlib.sha256(data).hexdigest(), json.loads(data)
+def _load_json(path: str) -> list[dict]:
+    return json.loads(Path(path).read_bytes())
 
 
 def trim_haystack(item: dict, max_sessions: int) -> dict:
@@ -68,9 +66,14 @@ def load_dataset(cfg: dict, verify: bool = False) -> dict[str, dict]:
     If cfg sets haystack.max_sessions, every haystack is trimmed (dry runs only)."""
     ds = cfg["dataset"]
     path = ds["local_path"]
-    digest, data = _load_json(path)
-    if verify and digest != ds["sha256"]:
-        raise ValueError(f"{path} sha256 {digest} != pinned {ds['sha256']}")
+    if verify:  # always from disk, so a replaced file is caught; parses the same bytes it hashed
+        raw = Path(path).read_bytes()
+        digest = hashlib.sha256(raw).hexdigest()
+        if digest != ds["sha256"]:
+            raise ValueError(f"{path} sha256 {digest} != pinned {ds['sha256']}")
+        data = json.loads(raw)
+    else:
+        data = _load_json(path)
     items = {q["question_id"]: q for q in data}
     max_sessions = cfg.get("haystack", {}).get("max_sessions")
     if max_sessions:
@@ -89,6 +92,18 @@ def read_jsonl(path: Path) -> list[dict]:
         except json.JSONDecodeError:
             continue
     return rows
+
+
+def add_config_args(ap, default: str | None = None) -> None:
+    """--config, plus --run-id to write/read results/raw/<run_id>/ without a separate config file
+    (e.g. main-v2 and its ablations: --config configs/ablations/no_bm25.yaml --run-id main-v2)."""
+    ap.add_argument("--config", default=default, required=default is None)
+    ap.add_argument("--run-id", help="override the config's run_id")
+
+
+def config_from_args(args) -> dict:
+    cfg = load_config(args.config)
+    return cfg | {"run_id": args.run_id} if args.run_id else cfg
 
 
 def run_dir(cfg: dict) -> Path:

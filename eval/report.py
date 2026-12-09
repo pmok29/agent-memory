@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 from eval.metrics import compute
-from memory.data import load_config, load_dataset, run_dir
+from memory.data import add_config_args, config_from_args, load_dataset, run_dir
 
 ORDER = ["none", "fc", "rag", "mem0", "ours"]
 
@@ -71,8 +71,8 @@ def render(m: dict, cfg: dict) -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--config", required=True)
-    cfg = load_config(ap.parse_args().config)
+    add_config_args(ap)
+    cfg = config_from_args(ap.parse_args())
     m = compute(run_dir(cfg), load_dataset(cfg))
     out_dir = Path("results") / cfg["run_id"]
     out_dir.mkdir(parents=True, exist_ok=True)

@@ -1,4 +1,0 @@
-# Main run after the supersession parsing fix (see EVAL.md). Same settings as main.yaml; only the output
-# directory differs. The store hash changes through memory/system.py:STORE_VERSION, not through this file.
-extends: main.yaml
-run_id: main-v2

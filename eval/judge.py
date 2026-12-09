@@ -10,7 +10,7 @@ import asyncio
 import json
 from pathlib import Path
 
-from memory.data import is_abstention, load_config, load_dataset, read_jsonl, run_dir, system_outputs
+from memory.data import add_config_args, config_from_args, is_abstention, load_dataset, read_jsonl, run_dir, system_outputs
 from memory.llm import LLM
 
 _STD = "I will give you a question, a correct answer, and a response from a model. Please answer yes if the response contains the correct answer. Otherwise, answer no. If the response is equivalent to the correct answer or contains all the intermediate steps to get the correct answer, you should also answer yes. If the response only contains a subset of the information required by the answer, answer no. \n\nQuestion: {}\n\nCorrect Answer: {}\n\nModel Response: {}\n\nIs the model response correct? Answer yes or no only."
@@ -61,8 +61,8 @@ async def judge_run(cfg: dict) -> Path:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--config", required=True)
-    asyncio.run(judge_run(load_config(ap.parse_args().config)))
+    add_config_args(ap)
+    asyncio.run(judge_run(config_from_args(ap.parse_args())))
 
 
 if __name__ == "__main__":

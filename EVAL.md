@@ -165,7 +165,7 @@ Every number is recomputed from the LLM cache (`make spend`), and a hard cap in 
 ```bash
 make setup data subset
 scripts/run_main.sh                     # v1 run, stops if any stage spends more than 1.5x its estimate
-.venv/bin/python -m eval.run --config configs/main-v2.yaml --system ours                 # v2: same, into results/raw/main-v2
+.venv/bin/python -m eval.run --config configs/main.yaml --system ours --run-id main-v2   # v2; ablations: --config configs/ablations/<name>.yaml --run-id main-v2
 make report CONFIG=configs/main.yaml    # tables from committed raw outputs, no API calls
 ```
 

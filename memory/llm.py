@@ -154,8 +154,9 @@ class LLM:
         if usage["stop_reason"] in OK_STOPS and expect_json:
             json.loads(text)  # malformed JSON raises here and is not cached, so a rerun retries it
         with self.db:
-            self.db.execute("INSERT OR REPLACE INTO llm_cache (key, request, response, usage_json, model) "
-                            "VALUES (?, ?, ?, ?, ?)", (key, json.dumps(req), text, json.dumps(usage), model))
+            self.db.execute("INSERT OR REPLACE INTO llm_cache VALUES (?, ?, ?, ?)",
+                            (key, json.dumps(req), text, json.dumps(usage)))
+            self.db.execute("INSERT OR REPLACE INTO llm_model VALUES (?, ?)", (key, model))
         return text, usage
 
     async def _call_anthropic(self, req: dict) -> tuple[str, dict]:
@@ -232,20 +233,24 @@ def provider(model: str) -> str:
 
 
 def init_cache(db: sqlite3.Connection) -> None:
-    """Create the cache table. The model column lets spend be summed without parsing every request body
-    (hundreds of MB once full-context prompts are cached); older caches get it added and filled once."""
-    db.execute("CREATE TABLE IF NOT EXISTS llm_cache "
-               "(key TEXT PRIMARY KEY, request TEXT, response TEXT, usage_json TEXT, model TEXT)")
-    if "model" not in {r[1] for r in db.execute("PRAGMA table_info(llm_cache)")}:
+    """Create the cache tables. llm_cache keeps its original 4-column layout, so older checkouts can share the
+    cache. llm_model maps each key to its model so spend is summed without parsing every request body (hundreds
+    of MB once full-context prompts are cached); anthropic_spend fills in any key it lacks."""
+    db.execute("CREATE TABLE IF NOT EXISTS llm_cache (key TEXT PRIMARY KEY, request TEXT, response TEXT, usage_json TEXT)")
+    db.execute("CREATE TABLE IF NOT EXISTS llm_model (key TEXT PRIMARY KEY, model TEXT)")
+    if "model" in {r[1] for r in db.execute("PRAGMA table_info(llm_cache)")}:  # undo an earlier 5-column layout
         with db:
-            db.execute("ALTER TABLE llm_cache ADD COLUMN model TEXT")
-            db.execute("UPDATE llm_cache SET model = json_extract(request, '$.model')")
+            db.execute("INSERT OR IGNORE INTO llm_model SELECT key, model FROM llm_cache WHERE model IS NOT NULL")
+            db.execute("ALTER TABLE llm_cache DROP COLUMN model")
 
 
 def anthropic_spend(db: sqlite3.Connection, prices: dict) -> float:
     """Total Anthropic spend over every cached call (paid failures included)."""
+    with db:  # rows written by code that predates llm_model: look their model up once and remember it
+        db.execute("INSERT OR IGNORE INTO llm_model SELECT key, json_extract(request, '$.model') FROM llm_cache "
+                   "WHERE key NOT IN (SELECT key FROM llm_model)")
     total = 0.0
-    for model, u in db.execute("SELECT model, usage_json FROM llm_cache"):
+    for model, u in db.execute("SELECT m.model, c.usage_json FROM llm_cache c JOIN llm_model m USING (key)"):
         if provider(model) != "anthropic":
             continue
         tiers = prices.get(model)

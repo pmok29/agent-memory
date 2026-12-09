@@ -42,9 +42,9 @@ eval: $(DATA)
 	for s in $(SYSTEMS); do $(PY) -m eval.run --config $(CONFIG) --system $$s || exit 1; done
 	$(MAKE) judge report CONFIG=$(CONFIG)
 
-# Total Anthropic spend so far (summed over the LLM cache, priced with CONFIG's price table), vs budget_usd.
+# Total Anthropic spend so far (summed over the LLM cache), vs the budget_usd cap in configs/main.yaml.
 spend:
-	@$(PY) -m memory.llm spend --config $(CONFIG)
+	@$(PY) -m memory.llm spend --config configs/main.yaml
 
 # Hand-check the judge (no API calls): export a blind 50-row sheet, fill in y/n, then score agreement.
 audit-export:

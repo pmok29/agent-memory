@@ -1,4 +1,4 @@
-# Results: pilot
+# Results: pilot-v1
 
 Dataset `xiaowu0162/longmemeval-cleaned` @ `98d7416c24`, subset `data/subset_pilot.json`. Answer model `claude-haiku-5-5`, judge `claude-sonnet-5-5`, embedder `BAAI/bge-small-en-v1.5`. Retrieval budget 3000 tokens.
 

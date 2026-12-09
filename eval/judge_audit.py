@@ -17,7 +17,7 @@ import random
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from memory.data import is_abstention, load_config, load_dataset, read_jsonl, run_dir
+from memory.data import add_config_args, config_from_args, is_abstention, load_dataset, read_jsonl, run_dir
 
 SYSTEMS = ("ours", "rag", "mem0", "fc")  # ablations reuse OURS answers' style; keep the sheet to headline systems
 RULES = {
@@ -148,11 +148,11 @@ def score(cfg: dict) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=["export", "score"])
-    ap.add_argument("--config", default="configs/main.yaml")
+    add_config_args(ap, default="configs/main.yaml")
     ap.add_argument("--per-verdict", type=int, default=25)
     ap.add_argument("--seed", type=int, default=7)
     a = ap.parse_args()
-    cfg = load_config(a.config)
+    cfg = config_from_args(a)
     export(cfg, a.per_verdict, a.seed) if a.cmd == "export" else score(cfg)
 
 

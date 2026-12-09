@@ -38,10 +38,10 @@ from mem0 import Memory  # noqa: E402
 
 from memory.answer import answer, cited_turn_ids  # noqa: E402
 from memory.data import Turn, iter_turns  # noqa: E402
-from memory.extract import MAX_TOKENS  # noqa: E402  (same output cap as our extraction)
 from memory.llm import LLMError, usage  # noqa: E402
 from memory.retrieve import est_tokens  # noqa: E402
 
+MAX_TOKENS = 4096  # same value as memory.extract.MAX_TOKENS, kept separate so tuning ours never changes Mem0
 EMBED_DIMS = 384  # bge-small-en-v1.5
 
 # Session date of the add() running on this thread. Mem0 builds the extraction prompt itself, so the date reaches
