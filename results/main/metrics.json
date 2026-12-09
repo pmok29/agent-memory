@@ -1,0 +1,453 @@
+{
+ "systems": {
+  "fc": {
+   "n": 60,
+   "accuracy": 0.9166666666666666,
+   "accuracy_ci95": [
+    0.8333333333333334,
+    0.9833333333333333
+   ],
+   "accuracy_by_type": {
+    "knowledge-update": {
+     "accuracy": 1.0,
+     "n": 10
+    },
+    "multi-session": {
+     "accuracy": 0.8,
+     "n": 10
+    },
+    "single-session-assistant": {
+     "accuracy": 1.0,
+     "n": 10
+    },
+    "single-session-preference": {
+     "accuracy": 0.9,
+     "n": 10
+    },
+    "single-session-user": {
+     "accuracy": 1.0,
+     "n": 10
+    },
+    "temporal-reasoning": {
+     "accuracy": 0.8,
+     "n": 10
+    }
+   },
+   "abstention_accuracy": 1.0,
+   "citation_precision_session": 0.9254545454545454,
+   "citation_recall_session": 0.90625,
+   "citation_turn_recall": 0.8601190476190476,
+   "answers_with_citations": 0.9821428571428571,
+   "invalid_citation_rate": 0.0,
+   "unsupported_claim_rate": null,
+   "tokens_per_query": 171995.76666666666,
+   "input_tokens_per_query": 171592.56666666668,
+   "latency_p50_s": 3.9121902709593996,
+   "latency_p95_s": 7.3341155065631005,
+   "cost_per_query_usd": 0.08639838333333333,
+   "ingest_tokens_per_question": null,
+   "ingest_cost_per_question_usd": null,
+   "extract_failed_sessions": 0,
+   "mcnemar_vs_ours": {
+    "n_paired": 60,
+    "ref_accuracy_paired": 0.8333333333333334,
+    "other_accuracy_paired": 0.9166666666666666,
+    "only_ref_correct": 2,
+    "only_other_correct": 7,
+    "p_value": 0.1796875
+   }
+  },
+  "mem0": {
+   "n": 150,
+   "accuracy": 0.8133333333333334,
+   "accuracy_ci95": [
+    0.7466666666666667,
+    0.8733333333333333
+   ],
+   "accuracy_by_type": {
+    "knowledge-update": {
+     "accuracy": 0.88,
+     "n": 25
+    },
+    "multi-session": {
+     "accuracy": 0.72,
+     "n": 25
+    },
+    "single-session-assistant": {
+     "accuracy": 0.44,
+     "n": 25
+    },
+    "single-session-preference": {
+     "accuracy": 0.96,
+     "n": 25
+    },
+    "single-session-user": {
+     "accuracy": 0.92,
+     "n": 25
+    },
+    "temporal-reasoning": {
+     "accuracy": 0.96,
+     "n": 25
+    }
+   },
+   "abstention_accuracy": 0.8571428571428571,
+   "citation_precision_session": 0.8423507462686567,
+   "citation_recall_session": 0.8907925407925409,
+   "citation_turn_recall": NaN,
+   "answers_with_citations": 0.9370629370629371,
+   "invalid_citation_rate": 0.0,
+   "unsupported_claim_rate": null,
+   "tokens_per_query": 4047.213333333333,
+   "input_tokens_per_query": 3673.693333333333,
+   "latency_p50_s": 2.4668333755107597,
+   "latency_p95_s": 4.596144904656102,
+   "cost_per_query_usd": 0.00047294933333333334,
+   "ingest_tokens_per_question": 850298.1533333333,
+   "ingest_cost_per_question_usd": 0.0422972139,
+   "extract_failed_sessions": 2,
+   "mcnemar_vs_ours": {
+    "n_paired": 150,
+    "ref_accuracy_paired": 0.8066666666666666,
+    "other_accuracy_paired": 0.8133333333333334,
+    "only_ref_correct": 22,
+    "only_other_correct": 23,
+    "p_value": 1.0
+   }
+  },
+  "ours": {
+   "n": 150,
+   "accuracy": 0.8066666666666666,
+   "accuracy_ci95": [
+    0.74,
+    0.8666666666666667
+   ],
+   "accuracy_by_type": {
+    "knowledge-update": {
+     "accuracy": 0.76,
+     "n": 25
+    },
+    "multi-session": {
+     "accuracy": 0.56,
+     "n": 25
+    },
+    "single-session-assistant": {
+     "accuracy": 1.0,
+     "n": 25
+    },
+    "single-session-preference": {
+     "accuracy": 0.76,
+     "n": 25
+    },
+    "single-session-user": {
+     "accuracy": 0.96,
+     "n": 25
+    },
+    "temporal-reasoning": {
+     "accuracy": 0.8,
+     "n": 25
+    }
+   },
+   "abstention_accuracy": 0.7142857142857143,
+   "citation_precision_session": 0.9406474820143885,
+   "citation_recall_session": 0.9101398601398601,
+   "citation_turn_recall": 0.8385780885780886,
+   "answers_with_citations": 0.972027972027972,
+   "invalid_citation_rate": 0.0,
+   "unsupported_claim_rate": 0.0029069767441860465,
+   "tokens_per_query": 5650.2733333333335,
+   "input_tokens_per_query": 5284.006666666667,
+   "latency_p50_s": 2.46776599943405,
+   "latency_p95_s": 4.452014156215592,
+   "cost_per_query_usd": 0.0006607814666666667,
+   "ingest_tokens_per_question": 267289.5733333333,
+   "ingest_cost_per_question_usd": 0.0388329571,
+   "extract_failed_sessions": 0
+  },
+  "ours_no_bm25": {
+   "n": 150,
+   "accuracy": 0.8266666666666667,
+   "accuracy_ci95": [
+    0.7666666666666667,
+    0.8866666666666667
+   ],
+   "accuracy_by_type": {
+    "knowledge-update": {
+     "accuracy": 0.72,
+     "n": 25
+    },
+    "multi-session": {
+     "accuracy": 0.68,
+     "n": 25
+    },
+    "single-session-assistant": {
+     "accuracy": 1.0,
+     "n": 25
+    },
+    "single-session-preference": {
+     "accuracy": 0.8,
+     "n": 25
+    },
+    "single-session-user": {
+     "accuracy": 0.96,
+     "n": 25
+    },
+    "temporal-reasoning": {
+     "accuracy": 0.8,
+     "n": 25
+    }
+   },
+   "abstention_accuracy": 0.8571428571428571,
+   "citation_precision_session": 0.9450483091787439,
+   "citation_recall_session": 0.9074592074592076,
+   "citation_turn_recall": 0.8446386946386947,
+   "answers_with_citations": 0.965034965034965,
+   "invalid_citation_rate": 0.0,
+   "unsupported_claim_rate": 0.0,
+   "tokens_per_query": 5643.893333333333,
+   "input_tokens_per_query": 5270.32,
+   "latency_p50_s": 2.3821215624921024,
+   "latency_p95_s": 4.2364925146801395,
+   "cost_per_query_usd": 0.0006347132666666667,
+   "ingest_tokens_per_question": 267289.5733333333,
+   "ingest_cost_per_question_usd": 0.0388329571,
+   "extract_failed_sessions": 0,
+   "mcnemar_vs_ours": {
+    "n_paired": 150,
+    "ref_accuracy_paired": 0.8066666666666666,
+    "other_accuracy_paired": 0.8266666666666667,
+    "only_ref_correct": 8,
+    "only_other_correct": 11,
+    "p_value": 0.6476058959960938
+   }
+  },
+  "ours_no_supersession": {
+   "n": 150,
+   "accuracy": 0.82,
+   "accuracy_ci95": [
+    0.76,
+    0.88
+   ],
+   "accuracy_by_type": {
+    "knowledge-update": {
+     "accuracy": 0.76,
+     "n": 25
+    },
+    "multi-session": {
+     "accuracy": 0.6,
+     "n": 25
+    },
+    "single-session-assistant": {
+     "accuracy": 1.0,
+     "n": 25
+    },
+    "single-session-preference": {
+     "accuracy": 0.8,
+     "n": 25
+    },
+    "single-session-user": {
+     "accuracy": 0.96,
+     "n": 25
+    },
+    "temporal-reasoning": {
+     "accuracy": 0.8,
+     "n": 25
+    }
+   },
+   "abstention_accuracy": 0.7142857142857143,
+   "citation_precision_session": 0.9410714285714286,
+   "citation_recall_session": 0.9117715617715617,
+   "citation_turn_recall": 0.8451048951048951,
+   "answers_with_citations": 0.9790209790209791,
+   "invalid_citation_rate": 0.0,
+   "unsupported_claim_rate": 0.002881844380403458,
+   "tokens_per_query": 5650.893333333333,
+   "input_tokens_per_query": 5281.94,
+   "latency_p50_s": 2.483080270467326,
+   "latency_p95_s": 4.452014156215592,
+   "cost_per_query_usd": 0.0006577689333333333,
+   "ingest_tokens_per_question": 267289.5733333333,
+   "ingest_cost_per_question_usd": 0.0388329571,
+   "extract_failed_sessions": 0,
+   "mcnemar_vs_ours": {
+    "n_paired": 150,
+    "ref_accuracy_paired": 0.8066666666666666,
+    "other_accuracy_paired": 0.82,
+    "only_ref_correct": 0,
+    "only_other_correct": 2,
+    "p_value": 0.5
+   }
+  },
+  "ours_no_validator": {
+   "n": 150,
+   "accuracy": 0.8266666666666667,
+   "accuracy_ci95": [
+    0.7666666666666667,
+    0.8866666666666667
+   ],
+   "accuracy_by_type": {
+    "knowledge-update": {
+     "accuracy": 0.8,
+     "n": 25
+    },
+    "multi-session": {
+     "accuracy": 0.6,
+     "n": 25
+    },
+    "single-session-assistant": {
+     "accuracy": 1.0,
+     "n": 25
+    },
+    "single-session-preference": {
+     "accuracy": 0.8,
+     "n": 25
+    },
+    "single-session-user": {
+     "accuracy": 0.96,
+     "n": 25
+    },
+    "temporal-reasoning": {
+     "accuracy": 0.8,
+     "n": 25
+    }
+   },
+   "abstention_accuracy": 0.8571428571428571,
+   "citation_precision_session": 0.9410714285714286,
+   "citation_recall_session": 0.9152680652680653,
+   "citation_turn_recall": 0.8486013986013986,
+   "answers_with_citations": 0.9790209790209791,
+   "invalid_citation_rate": 0.0,
+   "unsupported_claim_rate": 0.0,
+   "tokens_per_query": 5652.626666666667,
+   "input_tokens_per_query": 5283.5,
+   "latency_p50_s": 2.4757972284569405,
+   "latency_p95_s": 4.452014156215592,
+   "cost_per_query_usd": 0.0006593946666666666,
+   "ingest_tokens_per_question": 267289.5733333333,
+   "ingest_cost_per_question_usd": 0.0388329571,
+   "extract_failed_sessions": 0,
+   "mcnemar_vs_ours": {
+    "n_paired": 150,
+    "ref_accuracy_paired": 0.8066666666666666,
+    "other_accuracy_paired": 0.8266666666666667,
+    "only_ref_correct": 0,
+    "only_other_correct": 3,
+    "p_value": 0.25
+   }
+  },
+  "ours_turns_only": {
+   "n": 150,
+   "accuracy": 0.8666666666666667,
+   "accuracy_ci95": [
+    0.8133333333333334,
+    0.92
+   ],
+   "accuracy_by_type": {
+    "knowledge-update": {
+     "accuracy": 0.92,
+     "n": 25
+    },
+    "multi-session": {
+     "accuracy": 0.68,
+     "n": 25
+    },
+    "single-session-assistant": {
+     "accuracy": 0.96,
+     "n": 25
+    },
+    "single-session-preference": {
+     "accuracy": 0.88,
+     "n": 25
+    },
+    "single-session-user": {
+     "accuracy": 0.96,
+     "n": 25
+    },
+    "temporal-reasoning": {
+     "accuracy": 0.8,
+     "n": 25
+    }
+   },
+   "abstention_accuracy": 0.8571428571428571,
+   "citation_precision_session": 0.9317632850241546,
+   "citation_recall_session": 0.9313519813519814,
+   "citation_turn_recall": 0.8505827505827507,
+   "answers_with_citations": 0.965034965034965,
+   "invalid_citation_rate": 0.0,
+   "unsupported_claim_rate": 0.005952380952380952,
+   "tokens_per_query": 5589.66,
+   "input_tokens_per_query": 5219.053333333333,
+   "latency_p50_s": 2.402880458510481,
+   "latency_p95_s": 4.20832030000747,
+   "cost_per_query_usd": 0.0006260286666666667,
+   "ingest_tokens_per_question": 267289.5733333333,
+   "ingest_cost_per_question_usd": 0.0388329571,
+   "extract_failed_sessions": 0,
+   "mcnemar_vs_ours": {
+    "n_paired": 150,
+    "ref_accuracy_paired": 0.8066666666666666,
+    "other_accuracy_paired": 0.8666666666666667,
+    "only_ref_correct": 6,
+    "only_other_correct": 15,
+    "p_value": 0.0783538818359375
+   }
+  },
+  "rag": {
+   "n": 150,
+   "accuracy": 0.8466666666666667,
+   "accuracy_ci95": [
+    0.7866666666666666,
+    0.9
+   ],
+   "accuracy_by_type": {
+    "knowledge-update": {
+     "accuracy": 0.8,
+     "n": 25
+    },
+    "multi-session": {
+     "accuracy": 0.68,
+     "n": 25
+    },
+    "single-session-assistant": {
+     "accuracy": 0.96,
+     "n": 25
+    },
+    "single-session-preference": {
+     "accuracy": 0.92,
+     "n": 25
+    },
+    "single-session-user": {
+     "accuracy": 0.92,
+     "n": 25
+    },
+    "temporal-reasoning": {
+     "accuracy": 0.8,
+     "n": 25
+    }
+   },
+   "abstention_accuracy": 0.42857142857142855,
+   "citation_precision_session": 0.9399766899766899,
+   "citation_recall_session": 0.9344988344988344,
+   "citation_turn_recall": 0.8787878787878788,
+   "answers_with_citations": 1.0,
+   "invalid_citation_rate": 0.0,
+   "unsupported_claim_rate": null,
+   "tokens_per_query": 5547.76,
+   "input_tokens_per_query": 5180.3533333333335,
+   "latency_p50_s": 2.3948213335243054,
+   "latency_p95_s": 4.254004406230524,
+   "cost_per_query_usd": 0.0006205586666666666,
+   "ingest_tokens_per_question": null,
+   "ingest_cost_per_question_usd": null,
+   "extract_failed_sessions": 0,
+   "mcnemar_vs_ours": {
+    "n_paired": 150,
+    "ref_accuracy_paired": 0.8066666666666666,
+    "other_accuracy_paired": 0.8466666666666667,
+    "only_ref_correct": 8,
+    "only_other_correct": 14,
+    "p_value": 0.28627872467041016
+   }
+  }
+ },
+ "n_questions": {}
+}
