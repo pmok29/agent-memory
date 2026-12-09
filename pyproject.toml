@@ -3,6 +3,8 @@ name = "agent-memory"
 version = "0.1.0"
 description = "Persistent memory for LLM agents with claim-level provenance, evaluated on LongMemEval-S"
 requires-python = ">=3.11"
+readme = "README.md"
+license = "MIT"
 dependencies = [
     "mem0ai==2.2.1",
     "spacy>=3.7,<4",  # Mem0 entity linking (plus en_core_web_sm, see make setup)

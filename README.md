@@ -1,86 +1,115 @@
 # agent-memory
 
-A persistent memory layer for LLM agents. It extracts timestamped facts from past conversations, marks old facts as superseded when they change, and answers with claim-level citations that point back to the exact session and turn.
+**Persistent memory for LLM agents, with claim-level provenance, evaluated honestly on LongMemEval-S.**
 
-It is evaluated on a reproducible 150-question subset of **LongMemEval-S** against three baselines: full context, top-k RAG and Mem0. Every system uses the same answer model, the same embedder and the same answer prompt, so the only thing that differs is the memory.
+The memory layer extracts timestamped facts from past conversations, marks old facts as superseded when they change, and answers with citations that resolve to the exact session and turn. The citations are checked in code. It is compared against full context, top-k RAG and Mem0 on 150 LongMemEval-S questions. Every system uses the same answer model, embedder, answer prompt and token budget, so the only thing that varies is the memory.
 
-The point of the repo is the comparison, not a leaderboard number. The headline result is a loss, and it is reported as one.
+The repo's value is the controlled comparison, not a leaderboard number. The headline result for the full system is a tie with Mem0 and a loss to plain RAG, and it's reported as one.
 
-## Results (main run, 150 questions)
+<p align="center"><img src="docs/frontier.svg" alt="Accuracy vs tokens per query: full context 91.7% at 172K tokens; raw-turns-only 86.7%, RAG 84.7%, Mem0 81.3% and this system 80.7%, all at 4K to 6K tokens" width="720"></p>
 
-Answer and extraction model: Claude Haiku 5.5. Judge: Claude Sonnet 5.5. Embedder: `BAAI/bge-small-en-v1.5`. Each retrieval system gets 3,000 tokens of memory context.
+## Results
+
+150 LongMemEval-S questions (25 per type). Reader and extractor: Claude Haiku 5.5. Judge: Claude Sonnet 5.5, using the official LongMemEval prompts. Embedder: `bge-small-en-v1.5`. Memory budget: 3,000 tokens per question.
 
 | System | n | Accuracy (95% CI) | Session citation precision | Tokens / query | Ingest tokens / question |
 |---|---|---|---|---|---|
 | Full context | 60 | 91.7% (83.3–98.3) | 92.5% | 171,996 | none |
 | Top-k RAG | 150 | 84.7% (78.7–90.0) | 94.0% | 5,548 | none |
 | Mem0 (OSS 2.2.1) | 150 | 81.3% (74.7–87.3) | 84.2% | 4,047 | 850,298 |
-| **This system** | 150 | 80.7% (74.0–86.7) | 94.7% | 5,650 | 267,290 |
-| This system, raw turns only (ablation) | 150 | 86.7% (81.3–92.0) | 93.2% | 5,590 | 267,290 |
+| **This system** | 150 | **80.7%** (74.0–86.7) | **94.7%** | 5,644 | **267,290** |
+| This system, raw turns only (ablation) | 150 | 86.7% (81.3–92.0) | 93.2% | 5,587 | 267,290 |
 
-What the numbers say:
+**What holds up**
 
-- **No retrieval system beats another with statistical significance.** McNemar p-values against this system are 0.29 for RAG and 1.00 for Mem0. On the 60 questions full context also ran, it scored 91.7% to this system's 83.3% (p = 0.18).
-- **Full context is the accuracy ceiling** at about 30x the tokens per query of any retrieval system.
-- **Against Mem0, accuracy is the same but ingestion is cheaper and citations are cleaner.** This system reads 3.2x fewer tokens to build its memory (267K vs 850K per question), and its session citation precision is 94.7% vs 84.2%.
-- **Extracted facts did not pay off on this benchmark.** The raw-turns-only ablation is the most accurate retrieval variant (86.7%, p = 0.078 vs the full system). Its gains are on knowledge-update, multi-session and preference questions. [EVAL.md](EVAL.md#why-extracted-facts-hurt) walks through the failures.
+- **Full context is the ceiling.** It costs about 30x the tokens per query. On the 60 questions it ran, it beat this system 91.7% to 83.3%, though that isn't significant (McNemar p = 0.18).
+- **No retrieval system significantly beats another.** Against this system, p = 0.29 for RAG and 1.00 for Mem0. With 150 questions, gaps of 2 to 4 points are noise.
+- **This system ties Mem0 on accuracy, with cheaper ingestion and cleaner citations.** It reads 3.2x fewer tokens to build its memory, and 94.7% vs 84.2% of its citations point to the right conversation. No system made up a single citation id.
 
-- **A supersession bug was found after the run and fixed.** The parser had been dropping 63% of detected updates. Fixing it didn't change accuracy (80.7% before and after). [EVAL.md](EVAL.md#the-supersession-bug) has both runs.
+**What didn't work**
 
-Full tables, per-type accuracy and ablations: [results/main-v2/report.md](results/main-v2/report.md) (the first run, before the fix, is in `results/main/`). Method, controls and caveats: [EVAL.md](EVAL.md). Architecture: [DESIGN.md](DESIGN.md).
+- **Extracted facts hurt.** The same retriever over raw turns only scored 86.7% (p = 0.078). [EVAL.md](EVAL.md#why-extracted-facts-hurt) traces four causes:
+  - facts crowd the token budget
+  - increments ("added a coin") can't supersede counts ("37 coins")
+  - a superseded fact gets shown without the fact that replaced it
+  - updates are rarely detected at all
+- **A supersession bug was found after the run.** The parser dropped 63% of detected updates. It's fixed, and both runs are kept. Fixing it changed nothing (80.7% before and after); see [EVAL.md](EVAL.md#the-supersession-bug).
 
-**Judge check:** 50 answers (25 the judge passed, 25 it failed) were labelled by hand without seeing the judge's verdicts. Agreement: _pending, see [EVAL.md](EVAL.md#judge-validation)_.
+**Judge check:** 50 answers were labelled by hand, blind to the judge's verdicts: 25 the judge passed and 25 it failed. Agreement: _pending, see [EVAL.md](EVAL.md#judge-validation)_.
 
-## Quickstart
+Full tables, per-type accuracy and ablations are in [results/main-v2/report.md](results/main-v2/report.md). Method and caveats are in [EVAL.md](EVAL.md), and the architecture is in [DESIGN.md](DESIGN.md).
 
-```bash
-make setup                       # venv, dependencies, spaCy model for Mem0
-cp .env.example .env             # add ANTHROPIC_API_KEY
-make data subset                 # pinned LongMemEval-S download (sha256 checked), seeded subsets
-make test                        # 22 offline tests
+## How it works
+
+```
+ ingest, once per session                                    ask, once per question
+ turns ─► extract facts ─► supersession check ─► SQLite      question ─► BM25 + dense over facts and turns
+          (1 LLM call)     (1 LLM call when       turns,                 ─► reciprocal rank fusion
+                            candidates exist)     facts,                 ─► pack facts + source turns into 3K tokens
+                                                  FTS5,                  ─► cited answer (1 LLM call)
+                                                  vectors                ─► validator drops claims citing unseen ids
 ```
 
-### Use it as a memory
+- **Facts** are atomic and self-contained (pronouns resolved), stamped with the session date, and linked to their source turns.
+- **Supersession** marks a fact as replaced instead of deleting it, so history stays queryable and a wrong update can be undone.
+- **Answers** are a list of claims, each citing ids like `F12` (a fact) or `S3:T4` (session 3, turn 4). Plain code drops any claim that cites an id the model was never shown. `mem inspect` walks claim → fact → original turn.
+- **The LLM client** caches every call by request hash, so reruns cost nothing. It enforces a hard spend cap and prices prompt caching exactly.
+
+## Try it
 
 ```bash
-mem ingest --ns demo --session-text "user: I just moved to Pune for a new job" --date "2024/03/01 (Fri) 10:00"
-mem ingest --ns demo --session-text "user: Work is going well. Also, I relocated to Mumbai last week" --date "2024/06/10 (Mon) 09:00"
-mem ask --ns demo "Where do I live?"      # "You live in Mumbai...", each claim citing a fact id and a turn like S1:T0
-mem inspect <answer_id>                   # each claim -> fact -> source session and turn text
-mem facts --ns demo --all                 # includes "[F0] ... moved to Pune ... [SUPERSEDED on 2024/06/10 by F2]"
+make setup                  # venv, dependencies, spaCy model for the Mem0 baseline
+cp .env.example .env        # add ANTHROPIC_API_KEY
+make test                   # 23 offline tests, no API key needed
 ```
 
-State lives in one SQLite file, so killing the process and asking again gives the same answer.
+```console
+$ mem ingest --ns demo --session-text "user: I just moved to Pune for a new job" --date "2024/03/01 (Fri) 10:00"
+$ mem ingest --ns demo --session-text "user: Work is going well. Also, I relocated to Mumbai last week" --date "2024/06/10 (Mon) 09:00"
+$ mem ask --ns demo "Where do I live?"
+You live in Mumbai. You relocated there in early June 2024, which replaced your earlier residence in Pune.
+  - The user relocated to Mumbai (said on 2024/06/10).  [F2, S1:T0]
+  - The earlier Pune residence (2024/03/01) was superseded by the later move to Mumbai.  [F0, F2]
+$ mem facts --ns demo --all
+[F0] (2024/03/01 (Fri) 10:00) The user recently moved to Pune for a new job. [SUPERSEDED on 2024/06/10 (Mon) 09:00 by F2]  <- S0:T0
+[F1] (2024/03/01 (Fri) 10:00) The user recently started a new job in Pune.  <- S0:T0
+[F2] (2024/06/10 (Mon) 09:00) The user relocated to Mumbai last week.  <- S1:T0
+[F3] (2024/06/10 (Mon) 09:00) The user said work is going well.  <- S1:T0
+```
 
-### Reproduce the evaluation
+Memory lives in one SQLite file, so it survives restarts.
+
+## Reproduce the evaluation
 
 ```bash
-make spend                                          # Claude spend so far vs the hard cap in configs/main.yaml
-make run SYSTEM=ours CONFIG=configs/main.yaml       # also: rag, mem0, fc (add PER_TYPE=10 for the 60-question FC slice)
-make judge report CONFIG=configs/main.yaml          # judge every answer, then rebuild the tables
-scripts/run_main.sh                                 # the whole main run, stopping if a stage overspends
-# --run-id <name> on eval.run / eval.judge / eval.report writes a separate run (main-v2 was made this way)
+make data subset                                    # pinned LongMemEval-S download (sha256 checked), seeded subsets
+make report CONFIG=configs/main.yaml                # rebuild every table from the committed raw outputs, no API calls
+scripts/run_main.sh                                 # the full main run; each stage stops if it overspends its estimate
+make run SYSTEM=ours CONFIG=configs/main.yaml       # or one system: ours, rag, mem0, fc (PER_TYPE=10 for the FC slice)
+make spend                                          # Anthropic spend so far vs the cap in configs/main.yaml
 ```
 
-Every LLM call is cached in SQLite by request hash. Rerunning anything already run costs nothing, and `make report` rebuilds every table from the committed raw outputs in `results/raw/` with no API calls.
-
-The whole project, including the pilot, the debugging runs and the judge, cost **$22.75** in Claude API spend. The main run accounts for about $18 of that.
+Every answer and every judgment is committed under `results/raw/`. Pass `--run-id <name>` to `eval.run`, `eval.judge` or `eval.report` to write a separate run (that's how `main-v2` was made).
 
 ## Repository layout
 
 ```
 memory/        the memory layer: store, extraction, supersession, retrieval, answer prompt, validator, LLM client
 baselines/     full_context.py, rag.py, mem0_adapter.py
-eval/          run.py (systems), judge.py, metrics.py, report.py, judge_audit.py, select_subset.py
-configs/       main.yaml (models, prices, budget cap), pilot.yaml, ablations/*.yaml
-results/       raw/<run>/*.jsonl (every answer and judgment), <run>/report.md and metrics.json
+eval/          run.py, judge.py, metrics.py, report.py, judge_audit.py, select_subset.py
+configs/       main.yaml (models, prices, budget cap), pilot.yaml, ablations/
+results/       raw/<run>/*.jsonl (every answer and judgment); <run>/report.md and metrics.json
+scripts/       run_main.sh (the main run), plot_frontier.py (the chart above)
 cli.py         the `mem` command
-SPEC.md        the original build spec
 ```
 
 ## Limitations
 
-- 150 questions gives wide confidence intervals (about ±6 points). Differences of 2 to 4 points between retrieval systems are noise at this size.
-- Full context ran on 60 of the 150 questions to save money. Comparisons with it use only the questions both systems answered.
-- One answer model (Haiku 5.5). A stronger reader might use extracted facts better, or need them less.
-- Mem0 is the open-source release running with this repo's model and embedder, not the hosted platform. Its published numbers use a different setup and are not comparable.
+- **Sample size.** 150 questions gives confidence intervals of about ±6 points, and per-type numbers move 4 points per question.
+- **Full context ran on a 60-question slice** to save money. Comparisons with it use only the questions both systems answered.
+- **One reader model.** A stronger answer model might make better use of extracted facts, or need them less.
+- **Mem0 setup.** Mem0 is the open-source release running with this repo's model and embedder. Its own published numbers use a different setup and aren't comparable.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

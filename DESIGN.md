@@ -85,7 +85,7 @@ Recommendation questions ("any tips for my commute?") are a special case. The pr
 `llm.py` handles every model call (Anthropic, plus OpenRouter and Ollama for local dry runs).
 
 - **Cache.** SQLite, keyed by the sha256 of the full request body. Paid failures (truncations, refusals) are cached too, so they are never paid for twice. Rerunning an experiment costs nothing.
-- **Spend cap.** `budget_usd` in the config. Spend is recomputed from the cache at startup. Each call reserves its worst-case cost (prompt estimate plus full `max_tokens`) before it runs, and a call that could cross the cap raises `BudgetExceeded` instead. This is what made it safe to leave a multi-hour run unattended on about $30 of total credit.
+- **Spend cap.** `budget_usd` in the config. Spend is recomputed from the cache at startup. Each call reserves its worst-case cost (prompt estimate plus full `max_tokens`) before it runs, and a call that could cross the cap raises `BudgetExceeded` instead. This is what makes it safe to leave a multi-hour run unattended.
 - **Prompt caching.** System prompts go out as cacheable blocks. Cache writes are billed at 1.25x and reads at 0.1x, and the cost tracker prices them exactly. The cache marker is not part of the local cache key, so older cached calls still match. This roughly halved Mem0's ingestion cost, since Mem0 sends a ~12K-token fixed prompt on every call.
 - **Concurrency.** A semaphore, plus de-duplication of identical in-flight requests.
 

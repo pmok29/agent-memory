@@ -145,20 +145,19 @@ The 30-question pilot came first, and two things changed because of it:
 
 The pilot's results are in `results/pilot/`. They were higher across the board (OURS 93.3%, RAG 93.3%, FC 100% on 12 questions), which shows how noisy 30 questions are.
 
-## Cost
+## Cost per question
 
-| Item | Spend |
-|---|---|
-| OURS main run (ingest + answers) | $5.27 |
-| Mem0 main run (ingest + answers) | $6.42 |
-| FC, 60 questions | $5.18 |
-| RAG, four ablations | about $0.29 |
-| Judge, main run | $0.76 |
-| v2 rerun after the bug fix (answers + judge) | about $0.10 |
-| Pilot, debugging and smoke runs | the rest |
-| **Total Claude API spend** | **$22.75** |
+Measured from token usage at Anthropic list prices (November 2026), with prompt caching on:
 
-Every number is recomputed from the LLM cache (`make spend`), and a hard cap in the config stopped any call that could have gone over the available credit.
+| System | Ingestion (once per haystack) | Per query |
+|---|---|---|
+| OURS | $0.039 | $0.0006 |
+| Mem0 | $0.042 | $0.0005 |
+| Top-k RAG | none | $0.0006 |
+| Full context | none | $0.086 |
+| Judge (Sonnet 5.5) | | about $0.001 per answer |
+
+Every call goes through the budget-guarded client: a hard cap in `configs/main.yaml` refuses any call that could push total spend past it, and `make spend` reports the running total from the cache.
 
 ## Reproducing
 
@@ -169,7 +168,7 @@ scripts/run_main.sh                     # v1 run, stops if any stage spends more
 make report CONFIG=configs/main.yaml    # tables from committed raw outputs, no API calls
 ```
 
-With the committed cache, reruns are free. Without it, the full main run costs about $18 at November 2026 prices.
+Every LLM call is cached locally by request hash, so a rerun on the same machine is free. The raw outputs are committed, so `make report` needs no API key at all.
 
 ## Threats to validity
 

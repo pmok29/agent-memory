@@ -9,3 +9,6 @@ cache/
 *.sqlite
 results/raw/*/_scratch/
 *.egg-info/
+# scratch runs (not part of the reported results)
+results/raw/cache-check/
+results/raw/smoke-openrouter/

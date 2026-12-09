@@ -5,7 +5,7 @@ REV := 98d7416c24c778c2fee6e6f3006e7a073259d48f
 SHA256 := d6f21ea9d60a0d56f34a05b609c79c88a451d2ae03597821ea3d5a9678c3a442
 DATA := data/raw/longmemeval_s_cleaned.json
 
-.PHONY: setup data subset test run judge report eval spend audit-export audit-score
+.PHONY: setup data subset test run judge report eval spend audit-export audit-score figure
 
 setup:
 	python3 -m venv .venv
@@ -51,3 +51,7 @@ audit-export:
 	$(PY) -m eval.judge_audit export --config configs/main.yaml
 audit-score:
 	$(PY) -m eval.judge_audit score --config configs/main.yaml
+
+# The README chart, from the main-v2 metrics (no plotting dependency).
+figure:
+	$(PY) scripts/plot_frontier.py results/main-v2/metrics.json docs/frontier.svg
